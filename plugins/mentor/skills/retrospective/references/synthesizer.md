@@ -1,7 +1,7 @@
 # Synthesizer
 
 Open this brief with the plan-level Goal: line verbatim; for a missing line or plan,
-follow planning's [Role resolution](../../../SKILL.md#decision-maker) fallback rule.
+follow planning's [Role resolution](../../planning/SKILL.md#decision-maker) fallback rule.
 This keeps synthesis tied to the requested outcome.
 
 Synthesize the three lenses' findings into skill edits, new skills, backlog items,
@@ -95,10 +95,10 @@ One row per node-epoch; add a row for each `skipped[]` entry with its reason.
 |---|---|---|---|---|---|---|---|
 | <failure mode in a skill the session used> | <change to that skill's body> | <skill path + section> | <where the edit lands> | <plain behaviour, ≤15 words> | <redacted paraphrase or quote ≤15 words; cell ≤25 words> | edit | <no, or yes: pick + reason + alternative> |
 | <skill existed but didn't trigger> | <tune its description so it fires> | tune description: <skill path> | <skill path> | <plain behaviour> | <redacted session moment> | trigger | <no, or yes: pick + reason + alternative> |
-| <procedure done 2+ times, no existing home> | <draft a new skill> | new skill: <kebab-name> | <workspace skills dir per ../retrospective.md "Where outputs land"> | <plain behaviour> | <redacted session moment> | new | <no, or yes: pick + reason + alternative> |
+| <procedure done 2+ times, no existing home> | <draft a new skill> | new skill: <kebab-name> | <workspace skills dir per ../SKILL.md "Where outputs land"> | <plain behaviour> | <redacted session moment> | new | <no, or yes: pick + reason + alternative> |
 | <correction in epoch N lost at a compaction, repeated in epoch M; cite both event ids> | <carry the rule> | edit to <used skill> or new skill | <the skill path> | <plain behaviour> | <redacted session moment> | <new or edit> | <no, or yes: pick + reason + alternative> |
 
-One row per finding; each Accepted row becomes one plan step without plan approval.
+One row per finding; each Accepted row becomes one `## Changes` row, applied without plan approval.
 The `Destination` names exactly where the change is written. Fill the four delivery
 fields here so PR authors do not invent behaviour, session evidence or review calls.
 For **Needs a call**, use the caps in [pr-body.md](pr-body.md): pick ≤15 words, why

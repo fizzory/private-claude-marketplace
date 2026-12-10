@@ -1,7 +1,7 @@
 Overlay a mentor plan run loads when the requested goal is a change to a repository's
 code, tests, config, dependencies or CI, such as a bug fix or feature. It supplies
 research, checks, always-pause items, delivery, evidence and run rules; it never
-plans or approves independently. Use the retrospective playbook for lessons from a
+plans or approves independently. Use the retrospective skill for lessons from a
 finished session, and shipping or merging directly for a standalone delivery request.
 
 # Playbook — software change

@@ -64,7 +64,6 @@ its matching skill instead of duplicating that behavior here.
 Planning reads the [playbook index](../../skills/planning/references/playbooks.md)
 and the references matching the requested plan deliverable:
 [software-change](../../skills/planning/references/playbooks/software-change.md),
-[retrospective](../../skills/planning/references/playbooks/retrospective.md),
 [investigation](../../skills/planning/references/playbooks/investigation.md),
 [hillclimb](../../skills/planning/references/playbooks/hillclimb.md),
 [prototype](../../skills/planning/references/playbooks/prototype.md) and
@@ -72,14 +71,14 @@ and the references matching the requested plan deliverable:
 Each fills the five required overlay slots and also supplies optional Run rules.
 Each keeps its own Host portability fallback.
 These are references within planning; Mentor still exposes
-seven public skills and needs no new playbook command facade. Host tools provide
+eight public skills (the retrospective among them) and needs no new playbook command facade. Host tools provide
 the read-only research, measurements or variant observations; unavailable tools
 leave an explicit evidence gap under the selected reference's contract.
 
 ## Retrospective evidence
 
-Host-specific lookup details for planning's
-[retrospective reference](../../skills/planning/references/playbooks/retrospective.md). The playbook prose stays
+Host-specific lookup details for the
+[retrospective skill](../../skills/retrospective/SKILL.md). The skill's prose stays
 host-neutral; these are the Claude Code facts the evidence graph relies on.
 
 ### Identity

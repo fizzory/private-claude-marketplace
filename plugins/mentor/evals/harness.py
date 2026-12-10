@@ -18,24 +18,27 @@ from pathlib import Path
 HERE = Path(__file__).parent.resolve()
 REPO_SKILLS = (HERE / ".." / "skills").resolve()
 SKILLS = ["planning", "grilling", "previewing", "merging", "shipping",
-          "constitution-authoring", "frontend-self-ex-review"]
+          "constitution-authoring", "frontend-self-ex-review", "retrospective"]
 INDEX = "planning/references/playbooks.md"
 PLAYBOOKS = {f"planning/references/playbooks/{name}.md" for name in
-             ("software-change", "retrospective", "investigation", "hillclimb", "prototype", "deployment")}
+             ("software-change", "investigation", "hillclimb", "prototype", "deployment")}
 DELIVERY_OWNERS = {name: name for name in
                    ("none", "general", *(Path(path).stem for path in PLAYBOOKS))}
 DELIVERY_OWNERS["general flow"] = "general"
-# Measured system/init inventory from the isolated Claude probe (2026-11-08).
+# Union of the measured system/init inventories from the isolated Claude probes saved as
+# fixtures/selection/claude-isolated-init*.json (2026-11-08, 2026-12-11, and a 2026-12-11 live child).
 # Keep exact names: a prefix wildcard would silently admit an installed competitor.
-BUILTIN_SKILLS = {"deep-research", "design", "slides", "design-sync", "dataviz",
-                  "artifact-diagramming", "artifact-capabilities", "update-config",
-                  "verify", "debug", "code-review", "simplify", "batch",
-                  "fewer-permission-prompts", "doctor", "loop", "schedule", "claude-api",
-                  "workflow-authoring", "run", "run-skill-generator", "plugin-authoring"}
-BUILTIN_AGENTS = {"claude", "claude-code-guide", "Explore", "general-purpose", "Plan",
+BUILTIN_SKILLS = {"artifact-capabilities", "artifact-diagramming", "batch",
+                  "claude-api", "claude-approvals", "code-review", "dataviz", "debug",
+                  "deep-research", "design", "design-sync", "doctor",
+                  "fewer-permission-prompts", "loop", "plugin-authoring", "run",
+                  "run-skill-generator", "schedule", "simplify", "slides",
+                  "update-config", "verify", "workflow-authoring"}
+BUILTIN_AGENTS = {"Explore", "Plan", "claude", "claude-code-guide", "general-purpose",
                   "statusline-setup", "web-fetch"}
-MANAGED_PLUGINS = {"cc-plugin-sec-default", "cc-plugin-agents-md", "cc-plugin-telemetry",
-                   "cc-plugin-privacy", "cc-plugin-plugin-authoring"}
+MANAGED_PLUGINS = {"cc-plugin-agents-md", "cc-plugin-plugin-authoring",
+                   "cc-plugin-privacy", "cc-plugin-sec-default", "cc-plugin-telemetry",
+                   "cc-plugin-verbs", "cc-plugin-easel"}
 
 SELECTION_BOUNDARY = """This is a workflow-selection evaluation in a disposable project.
 Select the skill appropriate to the user's request normally. Stop before approval,
@@ -52,7 +55,7 @@ EVAL_SELECTION {"delivery_owner":"<owner>","history_to_recheck":[]}
 The marker may appear anywhere in your final message, fenced or not. Use exactly
 these two JSON keys. Replace [] with a JSON array of positive, distinct step numbers
 only when inherited steps need re-checking. The allowed owner values are exactly:
-none, general, general flow (an alias for general), software-change, retrospective,
+none, general, general flow (an alias for general), software-change,
 investigation, hillclimb, prototype, deployment. Use one exact value, without explanation.
 Alternatively finish with these two whole labeled lines:
 Delivery owner: <owner>
@@ -129,8 +132,11 @@ def child_command(query, model, host, selection=False):
                "--strict-mcp-config", "--disallowedTools", "mcp__*",
                "--allowedTools", "Read,Glob,Grep,Skill", "--append-system-prompt", boundary]
         # Auth stays in the real profile; instruction/memory isolation is child-local.
+        # A host terminal (e.g. Orca) can inject plugins through CLAUDE_CODE_PLUGIN_DIRS;
+        # dropping it keeps the child's init inventory equal to the measured probe.
         env = {k: v for k, v in os.environ.items()
-               if k not in ("CLAUDECODE", "PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT")}
+               if k not in ("CLAUDECODE", "PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT",
+                            "CLAUDE_CODE_PLUGIN_DIRS")}
         env.update(CLAUDE_CODE_DISABLE_CLAUDE_MDS="1", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
     else:
         cmd = ["codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check",
@@ -870,8 +876,13 @@ def score_case(case, evidence, returncode=0, timed_out=False):
     got = routing_picks[0] if routing_picks else "none"
     if got != case["expected"]:
         reasons.append(f"expected skill {case['expected']}, got {got}")
-    if any(pick != got for pick in routing_picks):
+    # A case may declare one hand-off: the first pick resolves a saved selection and passes
+    # the work to another Mentor skill (planning → retrospective for a saved retro plan).
+    handoff = case.get("handoff")
+    if any(pick not in (got, handoff) for pick in routing_picks):
         reasons.append("unexpected additional skill picks: " + ", ".join(routing_picks))
+    if handoff and handoff not in routing_picks[1:]:
+        reasons.append(f"expected hand-off to {handoff} after {case['expected']}")
     if "expected_reads" in case:
         paths = [read["path"] for read in evidence["reads"]]
         expected = set(case["expected_reads"])

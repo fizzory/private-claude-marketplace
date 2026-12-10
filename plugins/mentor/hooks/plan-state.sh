@@ -828,6 +828,9 @@ closing_checklist_reminder() {
 tick_reconciliation_reminder() {
   local plan_dir="${1:-}" plan_md="${1:-}/plan.md" ticked total
   [ -n "$plan_dir" ] && [ -f "$plan_md" ] || return 0
+  # A retro is graded once as a whole (retrospective skill → Grade once); a record saved
+  # in planning's full shape keeps step headings it never ticks, so the nudge is noise.
+  mentor_plan_is_retro "$plan_md" && return 0
   read -r ticked total <<<"$(mentor_plan_tick_counts "$plan_md")"
   [ "${total:-0}" -gt 0 ] || return 0
   [ "${ticked:-0}" -lt "${total:-0}" ] || return 0

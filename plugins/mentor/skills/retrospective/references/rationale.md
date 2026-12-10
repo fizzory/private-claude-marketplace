@@ -1,7 +1,7 @@
 # Rationale — retrospective
 
-Narrative home for this playbook, per [the mentor README](../../../../../README.md) → "Where a new rule
-goes". The imperative rules live in [the retrospective playbook](../retrospective.md) and its reference files; this file
+Narrative home for this skill, per [the mentor README](../../../README.md) → "Where a new rule
+goes". The imperative rules live in [the retrospective skill](../SKILL.md) and its reference files; this file
 records where they came from and why, read only when someone is about to change them.
 
 ## Lineage: Cursor's pstack `/reflect`
@@ -80,10 +80,44 @@ is therefore an Accepted skill edit (or a new skill) into a home that reloads af
 compaction, citing both epochs, and the enforcing mechanism still goes to Backlog as
 well, never instead.
 
-## Why a playbook, not a new workflow
+## Why a standalone skill again (v8.1.0)
+
+v6.4.0 folded the retro into planning as a playbook so it would keep the durable plan,
+decision log, independent verifier and Done review. Two things went wrong in practice:
+
+- **Users asked for the retro on its own.** It was reachable only through planning's
+  description, or through Claude Code's `/mentor:retro` command, which just called
+  planning. On Codex, which has no slash commands, the retro had no entry of its own.
+  Every retro also loaded the whole planning skill.
+- **It reported like a plan run.** A real retro (2026-11-21, `investment.workspace`) wrote
+  a full plan with 8 implementation steps and Verification topics. It dispatched 11 graders,
+  one per change, one per topic and one for the goal, and narrated each. It ended on
+  planning's `PASS · 8/8 steps · N decisions need review · <plan path>` line. The user then
+  had to ask "anything left?" twice before getting the answer they needed: what the session
+  taught, what changed, and what needs them.
+
+v6.4.0 removed *playbook skills*, which are overlays planning loads. That reason does not
+cover a self-contained workflow with its own entry, so a retro skill does not undo it.
+
+## Why the slim run keeps the core concept
+
+The record still lives at `.mentor/plans/<slug>/plan.md` with `## Playbook: retrospective`.
+The core concept's "plan's decision log", `list`/`sweep`, the `/mentor:retro` entry check
+and released-alias resume all work unchanged, and no new state location is needed.
+
+Rule 5 asks that a grader who did not build the work grades **every** check, not that each
+check gets its own grader. One fresh grader over the whole Goal check after delivery meets
+it, at a fraction of the dispatches. A second failed grade ends the record `failed`, so
+rule 1 is never relaxed to close a retro.
+
+The report shape follows the answer the user found useful: lessons, changes with the PR,
+a numbered list of what needs them, and ideas for later. The machinery stays in the record
+and the PR's review notes, where a reviewer can find it.
+
+## Why a playbook, not a new workflow (v6.1.0–v8.0.0, superseded)
 
 Shaping the retro as an indexed reference loaded by planning (like
-[software-change](../software-change.md)) retains the durable plan, decision log,
+[software-change](../../planning/references/playbooks/software-change.md)) retains the durable plan, decision log,
 independent verifier and Done review. The v6.5.0 exception changes the human gate:
 requesting a retro authorizes it to run end to end, with one PR/MR per repository
 for review and a human-only merge. Plan approval would duplicate that review and
@@ -118,7 +152,7 @@ already have exposed the unchecked body.
 
 ## Boundary with loom
 
-The NOT-for line in planning's description splits mentor retro from loom's batch harvesting:
+The NOT-for line in the retrospective skill's description splits mentor retro from loom's batch harvesting:
 mentor retro covers **one** requested session end to end, with PR review, on both hosts,
 and reads the plan and decision log. loom covers batches across sessions, uses a ledger,
 runs headless, and is Claude Code only. Mentor installs without loom.

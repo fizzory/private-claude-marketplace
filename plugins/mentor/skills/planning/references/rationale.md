@@ -26,8 +26,8 @@ Moving the reuse scan earlier retains its ownership boundary: an obvious same-to
 draft can continue only when this worktree owns it or it is unowned. Reading its
 existing plan and sidecar note preserves earlier decisions and rejection feedback;
 `start` is idempotent but stamps ownership, so it is not permission to take another
-worktree's slug. The stable path also gives a retrospective's Step 2 evidence an
-existing plan directory before its research overlays run.
+worktree's slug. The stable path also gives a retrospective's evidence an existing
+record directory before its reviewers run.
 
 The same review found that **Keep planning** revised the file without retaining the
 user's feedback. A `kept` decision-log row now records that feedback, including change

@@ -40,7 +40,6 @@ resuming. Rationale is editing-only, read when editing or considering an overrid
 Planning reads the [playbook index](../../skills/planning/references/playbooks.md)
 and the references matching the requested plan deliverable:
 [software-change](../../skills/planning/references/playbooks/software-change.md),
-[retrospective](../../skills/planning/references/playbooks/retrospective.md),
 [investigation](../../skills/planning/references/playbooks/investigation.md),
 [hillclimb](../../skills/planning/references/playbooks/hillclimb.md),
 [prototype](../../skills/planning/references/playbooks/prototype.md) and
@@ -48,15 +47,15 @@ and the references matching the requested plan deliverable:
 Each fills the five required overlay slots and also supplies optional Run rules.
 Each keeps its own Host portability fallback.
 These are references within planning; Mentor still exposes
-seven public skills and needs no slash-command facade or hooks to read them. Use
+eight public skills (the retrospective among them) and needs no slash-command facade or hooks to read them. Use
 available read-only research, measurement and observation tools, with serial work
 and labelled self-grading when delegation is unavailable; report an evidence gap
 when a required measurement or surface cannot be observed.
 
 ## Retrospective evidence
 
-Host-specific lookup details for planning's
-[retrospective reference](../../skills/planning/references/playbooks/retrospective.md). The playbook prose stays
+Host-specific lookup details for the
+[retrospective skill](../../skills/retrospective/SKILL.md). The skill's prose stays
 host-neutral; these are the Codex facts the evidence graph relies on.
 
 ### Identity

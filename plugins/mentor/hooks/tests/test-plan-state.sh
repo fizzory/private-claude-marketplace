@@ -1604,5 +1604,33 @@ done
 rm -f "$RUN_STATE"/.run-*
 
 echo
+echo "== Retro records: slim shape and released full shape (retrospective skill) =="
+mkdir -p "$PLANS/rt-slim" "$PLANS/rt-full"
+printf '%s\n' '# Retro — 2026-12-01: demo' '' 'Goal: turn the lessons into skill changes' '' '## Playbook: retrospective' '' \
+  '## Changes' '' '| # | Agent now | Destination | State |' '|---|---|---|---|' '| 1 | re-runs one test alone | skills/x | applied |' '' \
+  '## Goal check' '' '`true`' '' '## Decision log' '' '| # | decision |' '|---|---|' > "$PLANS/rt-slim/plan.md"
+out="$(ps verify rt-slim)"; rc=$?
+chk "retro slim: verify exits 0 with no implementation steps" test "$rc" = "0"
+ps init rt-slim >/dev/null
+chk "retro slim: a zero-step record is not derived implemented" test "$(psout query --slug rt-slim --format tsv --fields state)" = "draft"
+ps set rt-slim in_progress >/dev/null
+chk "retro slim: in_progress reads back" test "$(psout query --slug rt-slim --format tsv --fields state)" = "in_progress"
+out="$(pserr set rt-slim implemented)"
+chk "retro slim: implemented reads back" test "$(psout query --slug rt-slim --format tsv --fields state)" = "implemented"
+chk "retro slim: closing prints no tick reminder" hasnt "closed 'implemented' with only" "$out"
+printf '%s\n' '# Retro' '' '## Implementation steps' '' '### 1. Edit skill A' '- Done when: `true`' '' '### 2. Edit skill B' '- Done when: `true`' '' \
+  '## Playbook' '' 'playbook-retrospective' '' '## Goal check' '' '`true`' '' '## Decision log' '' > "$PLANS/rt-full/plan.md"
+ps init rt-full >/dev/null; ps set rt-full in_progress >/dev/null
+out="$(pserr set rt-full implemented)"
+chk "retro full shape (released alias, next-line form): no 'closed with only' warning" hasnt "closed 'implemented' with only" "$out"
+mkdir -p "$PLANS/rt-plan"
+printf '%s\n' '# Plan' '' '## Implementation steps' '' '### 1. A' '- Done when: `true`' '' '### 2. B' '- Done when: `true`' '' \
+  '## Playbook: software-change' '' '## Goal check' '' '`true`' '' '## Decision log' '' > "$PLANS/rt-plan/plan.md"
+ps init rt-plan >/dev/null; ps set rt-plan in_progress >/dev/null
+out="$(pserr set rt-plan implemented)"
+chk "control: a non-retro plan closed at 0/2 still warns" has "closed 'implemented' with only 0/2" "$out"
+rm -rf "$PLANS/rt-slim" "$PLANS/rt-full" "$PLANS/rt-plan"
+
+echo
 echo "RESULT: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = "0" ]

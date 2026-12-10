@@ -11,9 +11,11 @@ goal is a code change. Plans are durable **Mermaid-first Markdown** artifacts in
 on Claude Code, Codex, or another capable agent.
 
 **Requested retrospectives are the exception:** `/mentor:retro` and natural-language
-retro requests skip plan approval and run end to end. They keep the plan, decision
-log, independent checks and Done review, deliver one PR/MR per repository, and report
-unavailable delivery as kept local. The human reviews the PR/MR and only a human merges.
+retro requests go to the separate `retrospective` skill, which skips plan approval and runs
+end to end. It keeps a short record with a decision log and one independent grade,
+delivers one PR/MR per repository, reports unavailable delivery as kept local, and ends
+with a short report of lessons, changes and what needs you. The human reviews the PR/MR
+and only a human merges.
 A retro starts only on request; the end-of-run invitation never starts one automatically.
 
 Install in Claude Code: `/plugin marketplace add Watcharagorn/private-claude-marketplace`, then
@@ -132,7 +134,7 @@ another host, invoke the matching skill or describe the same intent naturally.
 | Command | What it does |
 |---|---|
 | `/mentor:plan <task>` | The gated plan flow (above). |
-| `/mentor:retro [session]` | **Retrospective of a finished session** — rebuilds the session from disk (even across compactions, Claude/Codex subagents and agt workers), runs three lenses and a synthesizer, applies accepted skill changes, and opens one PR/MR per repository without plan approval. Resumes its own saved retro; refuses another active/paused run or a live own/legacy gate, leaving that gate untouched. Missing `jq` stops entry. Changes without available delivery stay local and are reported; only a human merges. Offered after a completed run, never auto-started. `--claude-config` / `--codex-home` / `--agt-home` select transcript roots. |
+| `/mentor:retro [session]` | **Retrospective of a finished session** — rebuilds the session from disk (even across compactions, Claude/Codex subagents and agt workers), runs the `retrospective` skill: three reviewers and a synthesizer, accepted skill changes, one PR/MR per repository without plan approval, one independent grade, and a short report of lessons, changes and what needs you. Resumes its own saved retro; refuses another active/paused run or a live own/legacy gate, leaving that gate untouched. Missing `jq` stops entry. Changes without available delivery stay local and are reported; only a human merges. Offered after a completed run, never auto-started. `--claude-config` / `--codex-home` / `--agt-home` select transcript roots. |
 | `/mentor:preview [subject]` | **One scenario-based review page for a plan or any subject** — a repo subsystem, a doc, a mentor plan, or the thing under discussion; no plan file or planning session required. Draws only what the subject changes: a mockup of every surface each scenario reaches (each edge case its own card, Before/After per scenario), each sequence under the scenario that starts it, the C4 levels that move, the changed data and contracts, and the decisions; every card has a comment box with Copy, and open questions come back to chat one at a time. Writes `.mentor/reviews/<subject-slug>/review.html` (gitignored), opens it, and offers to publish it on Claude. `planning` Step 5 delegates here for an in-planning page. |
 | `/mentor:ship` | Finish the current branch: clean-check → `/simplify` → tests → push + auto-open PR/MR (or push to upstream). Standalone it asks; inside a plan run (the software playbook's deliver mode) it follows the plan's Definition of done and puts the Done review in the PR body. Never force-pushes. |
 | `/mentor:merge [PR#]` | The tail `/mentor:ship` leaves off: one bounded `gh pr checks --watch`, then one triage — no runner started the job (spends no rerun; you choose spaced **Keep rerunning** within a window you set, **Merge anyway**, or **Leave open**) / flake (one rerun max) / regression (stop and report) / already broken on the base branch (don't spend the rerun; you choose **Merge anyway** or **Leave open**, and any leftover work is named in the report) — then an independent verifier grades the PR, and it merges only on your explicit choice (or under a constitution that grants merge; **Auto-merge on green** is offered only when the repository allows auto-merge), then walks the runbook's after-merge steps, pausing on always-pause lines, and inside a plan run has a fresh verifier grade that walk. GitHub-only. |
@@ -141,13 +143,14 @@ another host, invoke the matching skill or describe the same intent naturally.
 
 `frontend-self-ex-review` has no command of its own; invoke it through natural language
 matching its `description:` or `Skill({"skill": "mentor:frontend-self-ex-review"})`.
-The seven public skills are `planning`, `grilling`, `previewing`, `shipping`, `merging`,
-`constitution-authoring` and `frontend-self-ex-review`.
+The eight public skills are `planning`, `grilling`, `previewing`, `shipping`, `merging`,
+`constitution-authoring`, `frontend-self-ex-review` and `retrospective`.
 
 | Skill | What it does |
 |---|---|
-| `planning` | Plan any goal, select matching runtime playbooks, take one approval, then run to a verified Goal check with a decision log and Done review. Requested one-session retros skip approval and deliver PRs/MRs for human review. |
+| `planning` | Plan any goal, select matching runtime playbooks, take one approval, then run to a verified Goal check with a decision log and Done review. |
 | `grilling` | Pressure-test a plan or design before approval, settling discoverable facts first and asking genuine product questions one at a time. |
+| `retrospective` | Look back at one finished session, turn its lessons into skill changes delivered as one PR/MR per repository without plan approval, grade once, and report the lessons, changes and what needs you. Batch harvesting across sessions stays with loom. |
 | `previewing` | Build a local scenario-based HTML review page for a plan or any subject, including the affected surfaces, edge cases and comment boxes. |
 | `shipping` | Finish the current branch, run the required checks, then push and open a PR with the Done review when inside a plan run. |
 | `merging` | Watch CI, triage a failure, obtain a fresh pre-merge grade and merge under the governing approval contract. |
@@ -156,17 +159,17 @@ The seven public skills are `planning`, `grilling`, `previewing`, `shipping`, `m
 
 Planning reads the following playbook references through
 [its index](skills/planning/references/playbooks.md); they have no public skill entry
-point. Retrospective requests in natural language and `/mentor:retro` enter planning's
-retrospective exception: no plan approval, one PR/MR per repository, human-only merge. Released selections keep resolving through the index aliases.
+point. Retrospectives are not a planning playbook: retro requests and saved
+`retrospective` selections go to the `retrospective` skill.
 Selection follows the requested plan deliverable, not incidental work: an ordinary
 how/why question outside a plan loads nothing, and a bare mockup request uses
-`previewing`. The aliases `playbook-software-change` and `playbook-retrospective`
-resolve in both inline and next-line `## Playbook` formats without rewriting old plans.
+`previewing`. The alias `playbook-software-change` resolves, and `playbook-retrospective`
+hands over to the retrospective skill, in both inline and next-line `## Playbook` formats
+without rewriting old plans.
 
 | Reference | What it supplies |
 |---|---|
 | [software-change](skills/planning/references/playbooks/software-change.md) | **The software playbook**, loaded by `planning` at runtime when the goal is a code change. Supplies five overlays the general flow reads: research directives (callers, tests, check commands), the Definition of done (the repo's checks pass), extra always-pause items (force-push, protected branches, merging, destructive migrations), the deliver mode (`shipping` then `merging`), and evidence kinds (test output, CI link, diff stat), plus one Run rule (`/simplify` before the last step's grade). Never a workflow of its own. |
-| [retrospective](skills/planning/references/playbooks/retrospective.md) | Rebuild one finished session from disk as an evidence graph, run three lenses and a synthesizer, apply accepted skill changes, open one confirmed PR/MR per repository, and report kept-local changes and remaining proposals. No plan approval; human-only merge; never co-loaded with software-change. Host transcript details live in the adapters. |
 | [investigation](skills/planning/references/playbooks/investigation.md) | Produce a read-only cited answer. Label claims measured, inferred or guess; write only the plan's evidence and deliverable, and ship nothing. |
 | [hillclimb](skills/planning/references/playbooks/hillclimb.md) | Improve a named metric through one change → one measurement → keep or revert. Done requires the target AND at least N logged attempts within approved caps; software-change owns delivery when combined. |
 | [prototype](skills/planning/references/playbooks/prototype.md) | Deliver prototype variants and observed comparison evidence so the human can pick. Select only when the prototype itself is the plan goal, never for a mid-plan fork; never ship prototype code. |
@@ -605,6 +608,26 @@ Knobs — set under `env` in `~/.claude/settings.json` (a shell `export` won't r
 | `MENTOR_PLAN_OPENER` | `auto` (default) · `vscode` · `chrome` · `system` |
 | `MENTOR_PLAN_VSCODE_BIN` | Force the VSCode CLI binary (default: auto-detect `code` / `cursor` / `windsurf` / …) |
 | `MENTOR_PLAN_OPEN=off` | Disable auto-open entirely |
+
+## Changes in v8.1.0
+
+Compatibility decision: **non-breaking minor: the retro moves to its own skill;
+`/mentor:retro`, natural-language retro requests and saved retro plans keep working.**
+
+- **A standalone `retrospective` skill.** Retros no longer go through `planning`, so
+  Codex reaches them directly and planning's description no longer lists retro triggers.
+  `/mentor:retro` calls the new skill. Planning's end-of-run offer points to it.
+- **A slim run.** A retro keeps a short record (session, lessons, changes, Goal check,
+  decision log, Done review) instead of a full plan, and one independent grader checks
+  every change and PR at once, saved as `verdicts/goal.md`. A second failed grade ends
+  the record `failed`, never `implemented`.
+- **A retro-shaped report.** Chat shows one start line, then a report of what the session
+  taught, what changed (with the PR), what needs you and ideas for later. Status lines,
+  step counts, the `.mentor/` path and internal terms stay out of it.
+- **Retro-aware hooks.** The Stop hook names the retro's own phases instead of planning's
+  steps and Verification topics, and closing a retro raises no unticked-steps warning.
+- **Released data.** Retro plans saved by 8.0.0 or earlier resume under the new skill,
+  reusing their evidence and an existing PR, with their step ticks ignored.
 
 ## Changes in v8.0.0
 
@@ -2381,7 +2404,7 @@ The `grilling` (`/mentor:grill`) skill is adapted from
 to fit mentor's conventions, namespacing, and gates. A handoff skill adapted from the same set
 shipped until v5.0.0.
 
-Planning's retrospective playbook (`/mentor:retro`) is inspired by Cursor's
+The `retrospective` skill (`/mentor:retro`) is inspired by Cursor's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) plugin and its `/reflect`
 command — the three-reviewer-over-one-session pattern and the Accepted / Rejected / Backlog
 synthesis. mentor's port runs inside its own core concept (approve once, run to a done-check),

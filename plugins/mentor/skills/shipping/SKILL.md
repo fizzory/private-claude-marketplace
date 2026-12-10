@@ -379,7 +379,7 @@ For standalone GitHub, pass an empty title/body-file to retain `--fill`; under a
 run, prepare the body below first.
 
 **PR body under a plan run.** Retrospectives use
-[their own template](../planning/references/playbooks/retrospective/pr-body.md) instead. Write the body to a temp file first: the plan's
+[their own template](../retrospective/references/pr-body.md) instead. Write the body to a temp file first: the plan's
 `## Done review` (per scenario: expected, observed, evidence; the runbook or
 `Runbook: n/a, merge is self-contained`; leftovers), then the decision log grouped by use
 case with `review?: needed` rows first. Evidence cited `local: .mentor/…` stays a local

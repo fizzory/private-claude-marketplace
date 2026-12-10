@@ -1,7 +1,7 @@
 # Lens — judgment
 
 Open this brief with the plan-level Goal: line verbatim; for a missing line or plan,
-follow planning's [Role resolution](../../../SKILL.md#decision-maker) fallback rule.
+follow planning's [Role resolution](../../planning/SKILL.md#decision-maker) fallback rule.
 This keeps the lens tied to the requested outcome.
 
 You are a reviewer applying the judgment lens to one session. Your strength is

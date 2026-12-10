@@ -39,6 +39,9 @@ banned='PASS ·|[0-9]+/[0-9]+ steps|decisions need review|\.mentor/|\blens\b|syn
 chk 'no run machinery in the template framing' sh -c '! /usr/bin/grep -q -E -- "$1" "$2"' _ "$banned" "$ROOT/framing.txt"
 chk 'no plan path anywhere in the template' sh -c '! /usr/bin/grep -q -F ".mentor/" "$1"' _ "$ROOT/template.md"
 chk 'the ban rule itself is stated' has 'Keep the machinery out of the framing.'
+chk 'no text between the start line and the report' has 'send no text at all: not between tool calls'
+chk 'the silence rule is restated where work starts' has 'tool calls need no narration'
+chk 'no .mentor/ path anywhere in the report' has 'path anywhere in the report**, lesson and change lines included'
 
 echo '== Every report variant is specified =='
 for variant in 'One repository, PR opened' 'Several repositories' 'Kept local' 'PR not opened' \

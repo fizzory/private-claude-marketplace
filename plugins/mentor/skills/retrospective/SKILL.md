@@ -51,8 +51,11 @@ so the chat carries exactly two messages:
 1. **One start line** when work begins, naming the session in plain words, e.g.
    "Looking back at this session (the billing export fix). I'll come back with what it
    taught and a PR."
-2. **The report** at the end. Stay silent in between, unless something blocks you and
-   only the user can unblock it.
+2. **The report** at the end. In between, send no text at all: not between tool calls,
+   not when a phase finishes, not while you wait. Lines like "Now building the evidence
+   graph" or "Validator passes, dispatching the grader" are the plan-run narration this
+   skill exists to remove; the record already holds the progress. Speak mid-run only when
+   something blocks and only the user can unblock it.
 
 Report template (a fictional example; keep the shape and replace the content):
 
@@ -90,6 +93,9 @@ Rules for the report:
   need review`, the `.mentor/` path, or the terms lens, synthesizer, verifier, Goal
   check, decision log or Accepted. A lesson or change line may still use a domain word
   ("steps", or "verifier" in a retro of a mentor session), because that is content.
+- **No `.mentor/` path anywhere in the report**, lesson and change lines included: the
+  record and the PR body draft are the reviewer's, not the user's. Name a kept-local file
+  by its `~/…` path.
 
 Variants of the "What changed" block and the report:
 
@@ -169,6 +175,9 @@ no implementation steps, ticks or Verification topics. The `## Changes` table re
 them, and the single grade below covers every row.
 
 ## 1. Rebuild the session and review it
+
+From the start line until the report, work without writing to the user (see
+**What the user sees**): tool calls need no narration.
 
 The reviewers are read-only. The parent saves each returned output under `evidence/` the
 moment it lands, and on restart skips any phase whose evidence file already exists:

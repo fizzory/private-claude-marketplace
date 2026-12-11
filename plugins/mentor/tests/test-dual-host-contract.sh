@@ -47,13 +47,17 @@ assert prompt_hook == 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/prompt-advisories.sh"',
 assert (root / "hooks" / "prompt-advisories.sh").is_file()
 
 skills = sorted((root / "skills").glob("*/SKILL.md"))
-assert len(skills) == 7, len(skills)
+assert len(skills) == 8, len(skills)
 skill_names = {skill.parent.name for skill in skills}
 for workflow in workflows.values():
     assert set(workflow["skills"]) <= skill_names, workflow["name"]
 assert workflows["planning"]["skills"] == ["planning", "grilling"]
 assert workflows["delivery"]["skills"] == ["shipping", "merging"]
-assert "Retrospective:" in tracking
+assert "Retrospective:" not in tracking
+retro_flow = workflows["retrospective"]
+assert retro_flow["skills"] == ["retrospective"]
+for host in ("claude", "codex"):
+    assert retro_flow[host]["status"] == "supported"
 assert "skills/planning/references/playbooks.md" in tracking
 assert "software-change reference" in workflows["delivery"]["fallback"]
 mapped_skills = [name for workflow in workflows.values() for name in workflow["skills"]]
@@ -62,7 +66,7 @@ assert len(mapped_skills) == len(set(mapped_skills))
 references = root / "skills" / "planning" / "references"
 playbooks = references / "playbooks"
 new_playbook_names = ("investigation", "hillclimb", "prototype", "deployment")
-playbook_names = ("software-change", "retrospective", *new_playbook_names)
+playbook_names = ("software-change", *new_playbook_names)
 overlays = [playbooks / f"{name}.md" for name in playbook_names]
 slots = (
     "Research directives",
@@ -97,7 +101,8 @@ assert "git rev-parse HEAD" in goal_check
 assert "git status --porcelain --untracked-files=all" in goal_check
 assert software.index('Skill(skill="mentor:shipping")') < software.index('Skill(skill="mentor:merging")')
 assert "per-check evidence bundle in every verdict" in software
-retro = overlays[1].read_text()
+retro_skill = root / "skills" / "retrospective"
+retro = (retro_skill / "SKILL.md").read_text()
 assert "the user's go-ahead to commit" in retro
 assert "open, confirmed PR/MR whose body" in retro
 assert "plan-state.sh begin-run <slug>" in retro
@@ -105,9 +110,10 @@ assert "Never merge, enable auto-merge" in retro
 assert "PR review replaces plan approval" in retro
 assert "kept local" in retro
 assert "retro-pr-body-check.sh" in retro
-assert "without plan approval" in workflows["planning"]["fallback"] or "skip plan approval" in workflows["planning"]["fallback"]
-assert "Claude-only continuation" in workflows["planning"]["fallback"]
-assert "Codex follows the run in-thread" in workflows["planning"]["fallback"]
+assert "skip plan approval" in retro_flow["fallback"]
+assert "Claude-only continuation" in retro_flow["fallback"]
+assert "Codex follows the run in-thread" in retro_flow["fallback"]
+assert "one independent grader" in retro
 assert "Editing-only rationale" in retro
 assert "never co-loaded" in retro
 
@@ -130,14 +136,14 @@ for exclusion in ("fix to a deploy script",):
 
 resources = ("evidence-graph", "lens-judgment", "lens-tooling", "lens-divergent", "synthesizer", "rationale", "pr-body")
 for name in resources:
-    resource = playbooks / "retrospective" / f"{name}.md"
+    resource = retro_skill / "references" / f"{name}.md"
     assert resource.is_file(), resource
     if name not in ("evidence-graph", "rationale", "pr-body"):
         assert "Open this brief with the plan-level Goal: line verbatim" in resource.read_text(), resource
     if name != "rationale":
-        assert f"retrospective/{name}.md" in retro, name
+        assert f"references/{name}.md" in retro, name
 # Every relative Markdown link in the moved bodies/resources must resolve.
-for resource in [*overlays, *(playbooks / "retrospective").glob("*.md")]:
+for resource in [*overlays, retro_skill / "SKILL.md", *(retro_skill / "references").glob("*.md")]:
     for link in re.findall(r"\]\(([^)]+)\)", resource.read_text()):
         if not re.match(r"[a-z]+:|#", link):
             assert (resource.parent / link.split("#", 1)[0]).is_file(), (resource, link)
@@ -150,9 +156,8 @@ for name, relative_path in indexed.items():
     assert (references / relative_path).is_file(), relative_path
     alias = f"playbook-{name}"
     assert not (root / "skills" / alias).exists(), alias
-for name in ("software-change", "retrospective"):
-    alias = f"playbook-{name}"
-    assert re.search(rf"`{alias}` to \*\*{name}\*\*", index), alias
+assert re.search(r"`playbook-software-change` to \*\*software-change\*\*", index)
+assert "`playbook-retrospective` belongs to the" in index and "../../retrospective/SKILL.md" in index
 for exclusion in ("how/why question outside a plan loads nothing", "plain fix with no metric", "mid-plan fork", "previewing"):
     assert exclusion in index, exclusion
 assert "after `## Playbook:` or on the next non-empty line after `## Playbook`" in index
@@ -172,16 +177,21 @@ assert set(evals["skills_in_play"]) == skill_names
 assert all(case["expected"] in skill_names | {"none"} for case in evals["evals"])
 direct_plan = next(case for case in evals["evals"] if case["id"] == 20)
 assert direct_plan["expected"] == "planning"
-assert all(case["expected"] == "planning" for case in evals["evals"] if case["id"] in (77, 78, 79, 80))
+assert all(case["expected"] == "retrospective" for case in evals["evals"] if case["id"] in (77, 78, 79, 80))
 planning = (root / "skills" / "planning" / "SKILL.md").read_text()
 description = planning.split("---", 2)[1]
+for trigger in ("lessons learned", "reflect on this session", "turn this session into a skill"):
+    assert trigger not in description, trigger
+assert "(the\n  retrospective skill)" in description or "(the retrospective skill)" in " ".join(description.split())
+assert "batch harvesting across sessions (loom)" in " ".join(description.split())
+retro_description = " ".join(retro.split("---", 2)[1].split())
 for trigger in ("retro", "retrospective", "reflect on this session", "lessons learned", "turn this session into a skill"):
-    assert trigger in description, trigger
-assert "NOT for batch harvesting across sessions" in description
+    assert trigger in retro_description, trigger
+assert "batch harvesting across many sessions" in retro_description
 command = (root / "commands" / "retro.md").read_text()
 assert "the user's go-ahead to commit" in command
-assert 'Skill({"skill": "mentor:planning"})' in command
-assert "skills/planning/references/playbooks.md" in command
+assert 'Skill({"skill": "mentor:retrospective"})' in command
+assert 'mentor:planning' not in command
 
 for host in ("claude", "codex"):
     adapter = (root / "adapters" / host / "README.md").read_text()

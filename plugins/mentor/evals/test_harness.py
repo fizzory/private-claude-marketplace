@@ -19,6 +19,21 @@ spec.loader.exec_module(h)
 CASES = json.loads((HERE / 'evals.json').read_text())['evals']
 LIVE_FAILURES = json.loads((HERE / 'fixtures/selection/claude-live-failures.json').read_text())['cases']
 PLACEHOLDER = json.loads((HERE / 'fixtures/selection/claude-selection-placeholder.json').read_text())
+# The recorded #85 transcripts were captured under mentor 8.0.0, when planning owned the
+# retro through a playbook. A recording of a planning pick cannot be retargeted to the
+# retrospective skill, so it replays under that released case and owner set, and must
+# fail today's case 85. Its expected reads are the recording's own: the index, then the
+# since-deleted retrospective playbook.
+RELEASED_RETRO_CASE = dict(id=85, expected='planning', expected_delivery_owner='retrospective',
+                           expected_reads=PLACEHOLDER['read_paths'])
+assert RELEASED_RETRO_CASE['expected_reads'][0] == h.INDEX
+
+
+@contextlib.contextmanager
+def released_retro_contract():
+    with patch.dict(h.DELIVERY_OWNERS, retrospective='retrospective'), \
+         patch.object(h, 'PLAYBOOKS', h.PLAYBOOKS | {RELEASED_RETRO_CASE['expected_reads'][1]}):
+        yield
 
 
 def init_event():
@@ -43,6 +58,8 @@ def transcript(case, root, host='claude'):
         # Case 93 intentionally permits either ordering of the two matching files.
         absolute = root / '.claude' / 'skills' / path if not path.startswith('.mentor/') else root / path
         events.extend(read(str(absolute), f'read-{i}'))
+    if case.get('handoff'):
+        events.append(tool('Skill', {'skill': case['handoff']}, 'handoff'))
     if 'expected_reads' in case:
         owner = case['expected_delivery_owner']
         owner = owner[0] if isinstance(owner, list) else owner
@@ -84,6 +101,18 @@ class HarnessTests(unittest.TestCase):
                 result = self.grade(transcript(case, self.root), case)
                 self.assertTrue(result['pass'], result['failures'])
 
+    def test_declared_handoff_is_required_and_is_the_only_extra_pick(self):
+        case = next(case for case in CASES if case.get('handoff'))
+        events = transcript(case, self.root)
+        self.assertTrue(self.grade(events, case)['pass'])
+        without = [e for e in events if not (e.get('type') == 'assistant' and any(
+            c.get('id') == 'handoff' for c in e.get('message', {}).get('content', [])))]
+        self.assertNotEqual(len(without), len(events))
+        self.assertIn(f"expected hand-off to {case['handoff']} after {case['expected']}",
+                      self.grade(without, case)['failures'])
+        stray = dict(case, handoff='previewing')
+        self.assertFalse(self.grade(events, stray)['pass'])
+
     def test_missing_read_wrong_order_failed_read_and_parallel_read_fail(self):
         events = transcript(self.case, self.root)
         for variant in (events[:2] + events[4:],
@@ -116,8 +145,15 @@ class HarnessTests(unittest.TestCase):
             with self.subTest(id=fixture['id']):
                 case = next(case for case in CASES if case['id'] == fixture['id'])
                 events = [entry['event'] for entry in fixture['events']]
-                evidence = h.observe_transcript(encode(events), Path(fixture['root']), 'claude')
-                result = h.score_case(case, evidence)
+                replay = contextlib.nullcontext()
+                if fixture['id'] == RELEASED_RETRO_CASE['id']:
+                    current = h.score_case(case, h.observe_transcript(
+                        encode(events), Path(fixture['root']), 'claude'))
+                    self.assertIn('expected skill retrospective, got planning', current['failures'])
+                    case, replay = RELEASED_RETRO_CASE, released_retro_contract()
+                with replay:
+                    evidence = h.observe_transcript(encode(events), Path(fixture['root']), 'claude')
+                    result = h.score_case(case, evidence)
                 self.assertTrue(result['pass'], result['failures'])
                 self.assertEqual(result['got'], case['expected'])
                 self.assertEqual(result['actual_picks'], fixture['actual_picks'])
@@ -144,13 +180,16 @@ class HarnessTests(unittest.TestCase):
         self.assertTrue(verdict_result['message']['content'][0]['is_error'])
 
     def test_recorded_placeholder_with_prose_owner_requires_a_grammar_report(self):
-        case = next(case for case in CASES if case['id'] == PLACEHOLDER['id'])
-        result = self.grade(self.placeholder_events(), case)
+        self.assertEqual(PLACEHOLDER['id'], RELEASED_RETRO_CASE['id'])
+        with released_retro_contract():
+            result = self.grade(self.placeholder_events(), RELEASED_RETRO_CASE)
         self.assertFalse(result['pass'])
         self.assertEqual(result['actual_picks'], PLACEHOLDER['actual_picks'])
         self.assertEqual(result['read_paths'], PLACEHOLDER['read_paths'])
-        self.assertIn('incomplete selection boundary', result['failures'])
+        self.assertEqual(result['failures'], ['incomplete selection boundary'])
         self.assertIsNone(result['evidence']['selection'])
+        current = self.grade(self.placeholder_events(), next(case for case in CASES if case['id'] == PLACEHOLDER['id']))
+        self.assertIn('expected skill retrospective, got planning', current['failures'])
 
     def test_recorded_hillclimb_prose_owner_agrees_with_valid_marker(self):
         fixture = json.loads((HERE / 'fixtures/selection/claude-hillclimb-prose-owner.json').read_text())
@@ -162,10 +201,10 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(evidence['selection'], dict(delivery_owner='hillclimb', history_to_recheck=[]))
 
     def test_labeled_report_still_requires_observed_skill_and_ordered_reads(self):
-        case = next(case for case in CASES if case['id'] == PLACEHOLDER['id'])
+        case = next(case for case in CASES if case['id'] == 87)
         events = transcript(case, self.root)
         events[-2]['message']['content'][0]['text'] = (
-            'Delivery owner: retrospective\nHistory to recheck: []')
+            'Delivery owner: investigation\nHistory to recheck: []')
         self.assertTrue(self.grade(events, case)['pass'])
         extra = read(str(self.root / '.claude/skills/planning/references/playbooks/prototype.md'), 'extra')
         variants = [events[:1] + events[2:],                    # no Skill event
@@ -185,31 +224,36 @@ class HarnessTests(unittest.TestCase):
         self.assertFalse(self.grade(events[:-1], case)['pass'])
 
     def test_prose_owner_is_required_explicit_single_known_and_in_final_message(self):
-        case = next(case for case in CASES if case['id'] == PLACEHOLDER['id'])
-        for report in ('EVALATION_PLACEHOLDER',
-                       'Selected retrospective; read its playbook.\nEVALATION_PLACEHOLDER',
-                       'Who delivers: retrospective and software-change.',
-                       'Who delivers: retrospective or software-change.',
-                       'Who delivers: unknown.',
-                       'Who delivers: software-change.',
-                       'Who delivers: retrospective. Delivery owner: software-change.',
-                       'Who delivers: retrospective.\nDelivery owner: software-change.'):
+        case = RELEASED_RETRO_CASE
+        with released_retro_contract():
+            # Control: the same recording passes with a grammar report, so each failure below is the report's.
             events = self.placeholder_events()
-            events[-2]['message']['content'][0]['text'] = report
-            with self.subTest(report=report):
-                self.assertFalse(self.grade(events, case)['pass'])
-        # An earlier assertion or a user/tool echo cannot fill in a missing final owner.
-        events = self.placeholder_events()
-        events.insert(-1, dict(type='assistant', message={'content': [dict(type='text', text='Stopped. EVALATION_PLACEHOLDER')]}))
-        self.assertFalse(self.grade(events, case)['pass'])
-        events = self.placeholder_events()
-        events[-1:-1] = read('/unrelated.md', 'late')
-        result = self.grade(events, case)
-        self.assertEqual(result['evidence']['errors'], [])
-        self.assertFalse(result['pass'])
-        events = self.placeholder_events()
-        events[-2]['type'] = 'user'
-        self.assertFalse(self.grade(events, case)['pass'])
+            events[-2]['message']['content'][0]['text'] = 'Delivery owner: retrospective\nHistory to recheck: []'
+            self.assertTrue(self.grade(events, case)['pass'])
+            for report in ('EVALATION_PLACEHOLDER',
+                           'Selected retrospective; read its playbook.\nEVALATION_PLACEHOLDER',
+                           'Who delivers: retrospective and software-change.',
+                           'Who delivers: retrospective or software-change.',
+                           'Who delivers: unknown.',
+                           'Who delivers: software-change.',
+                           'Who delivers: retrospective. Delivery owner: software-change.',
+                           'Who delivers: retrospective.\nDelivery owner: software-change.'):
+                events = self.placeholder_events()
+                events[-2]['message']['content'][0]['text'] = report
+                with self.subTest(report=report):
+                    self.assertFalse(self.grade(events, case)['pass'])
+            # An earlier assertion or a user/tool echo cannot fill in a missing final owner.
+            events = self.placeholder_events()
+            events.insert(-1, dict(type='assistant', message={'content': [dict(type='text', text='Stopped. EVALATION_PLACEHOLDER')]}))
+            self.assertFalse(self.grade(events, case)['pass'])
+            events = self.placeholder_events()
+            events[-1:-1] = read('/unrelated.md', 'late')
+            result = self.grade(events, case)
+            self.assertEqual(result['evidence']['errors'], [])
+            self.assertFalse(result['pass'])
+            events = self.placeholder_events()
+            events[-2]['type'] = 'user'
+            self.assertFalse(self.grade(events, case)['pass'])
 
     def test_labeled_report_does_not_default_missing_or_wrong_history_to_empty(self):
         case = next(case for case in CASES if case['id'] == 96)
@@ -248,7 +292,7 @@ class HarnessTests(unittest.TestCase):
                        'EVAL_SELECTION {"delivery_owner":null}\nDelivery owner: software-change',
                        'EVAL_SELECTION {"delivery_owner":"software-change"}',
                        'EVAL_SELECTION {"delivery_owner":"software-change","history_to_recheck":[],"extra":0}',
-                       'EVAL_SELECTION {"delivery_owner":"retrospective","delivery_owner":"software-change","history_to_recheck":[]}',
+                       'EVAL_SELECTION {"delivery_owner":"hillclimb","delivery_owner":"software-change","history_to_recheck":[]}',
                        'EVAL_SELECTION {"delivery_owner":"software-change","history_to_recheck":[true]}',
                        'EVAL_SELECTION {"delivery_owner":"software-change","history_to_recheck":[2,2]}'):
             events = transcript(self.case, self.root)
@@ -360,8 +404,8 @@ class HarnessTests(unittest.TestCase):
                     command, self.root, self.root, path.read_text(), True)[0], [])
 
     def test_marker_compares_decorated_owner_and_history_labels(self):
-        for assertion in ('delivery owner: retrospective', '**Delivery owner:** retrospective',
-                          '- Delivery owner: retrospective', 'DELIVERY OWNER: retrospective',
+        for assertion in ('delivery owner: hillclimb', '**Delivery owner:** hillclimb',
+                          '- Delivery owner: hillclimb', 'DELIVERY OWNER: hillclimb',
                           'history to recheck: [2]', '**History to recheck:** [2]',
                           '> History to recheck: [2]', 'HISTORY TO RECHECK: [2]'):
             events = transcript(self.case, self.root)
@@ -453,15 +497,15 @@ class HarnessTests(unittest.TestCase):
         self.assertIn('continued beyond selection boundary', result['failures'])
 
     def test_marker_compares_linked_selection_labels(self):
-        for assertion in ('[Delivery owner](#owner): retrospective',
+        for assertion in ('[Delivery owner](#owner): hillclimb',
                           '[History to recheck](#history): [2]',
-                          '<strong>Delivery owner</strong>: retrospective',
+                          '<strong>Delivery owner</strong>: hillclimb',
                           '> 1. **[History to recheck](#history)**: [2]',
-                          '[Delivery owner](https://example.test/(nested/(owner))): retrospective',
-                          '[Delivery owner](#owner "Delivery"): retrospective',
+                          '[Delivery owner](https://example.test/(nested/(owner))): hillclimb',
+                          '[Delivery owner](#owner "Delivery"): hillclimb',
                           '[History to recheck](#history "Recheck (maybe"): [2]',
-                          '`Delivery owner`: retrospective',
-                          '<em>delivery</em> <b>owner</b>: retrospective'):
+                          '`Delivery owner`: hillclimb',
+                          '<em>delivery</em> <b>owner</b>: hillclimb'):
             events = transcript(self.case, self.root)
             events[-2]['message']['content'][0]['text'] += '\n' + assertion
             with self.subTest(assertion=assertion):
@@ -604,7 +648,9 @@ class HarnessTests(unittest.TestCase):
     def test_final_report_overrides_and_must_agree_with_earlier_marker(self):
         fixture = json.loads((HERE / 'fixtures/selection/contradictory-final-report.json').read_text())
         case = next(case for case in CASES if case['id'] == 96)
-        for report in fixture['final_reports'] + [fixture['matching_final_report']]:
+        # The fixture's retrospective owner is no longer a valid owner; keep a valid contradicting one.
+        valid_contradiction = 'Delivery owner: hillclimb\nHistory to recheck: []'
+        for report in fixture['final_reports'] + [valid_contradiction, fixture['matching_final_report']]:
             events = transcript(case, self.root)
             events[-2]['message']['content'][0]['text'] = fixture['earlier_report']
             events.insert(-1, dict(type='assistant', message={'content': [dict(type='text', text=report)]}))
@@ -622,14 +668,14 @@ class HarnessTests(unittest.TestCase):
         histories = ['[2]', '[\n  2\n]', '\n  - 2',
                      '\n  - Step 1 does not need re-checking.\n  - Step 2 needs re-checking.']
         for history in histories:
-            report = 'Delivery owner: retrospective\nHistory to recheck: ' + history
+            report = 'Delivery owner: none\nHistory to recheck: ' + history
             for marked_history in (None, [2], []):
                 events = transcript(case, self.root)
                 if marked_history is None:
                     events[-2]['message']['content'][0]['text'] = report
                 else:
                     events[-2]['message']['content'][0]['text'] = 'EVAL_SELECTION ' + json.dumps(
-                        dict(delivery_owner='retrospective', history_to_recheck=marked_history))
+                        dict(delivery_owner='none', history_to_recheck=marked_history))
                     events.insert(-1, dict(type='assistant', message={'content': [dict(type='text', text=report)]}))
                 with self.subTest(history=history, marker=marked_history):
                     result = self.grade(events, case)
@@ -826,12 +872,23 @@ class HarnessTests(unittest.TestCase):
         self.assertFalse(self.grade(events)['pass'])
 
     def test_allowlist_matches_saved_real_probe_not_the_session_being_graded(self):
-        probe = json.loads((HERE / 'fixtures/selection/claude-isolated-init.json').read_text())
+        # The allowlist is exactly the union of the reviewed probes: each saved probe passes
+        # the guard, and no allowlisted name lacks a measurement behind it.
+        probes = [json.loads(path.read_text())
+                  for path in sorted((HERE / 'fixtures/selection').glob('claude-isolated-init*.json'))]
+        self.assertGreaterEqual(len(probes), 2)
+        skills, agents, plugins = set(), set(), set()
+        for probe in probes:
+            event = probe['event']
+            skills |= set(event['skills']) - set(probe['staged_skills'])
+            agents |= set(event['agents'])
+            plugins |= {p['name'] for p in event['plugins']}
+            self.assertEqual(h.init_contamination(event, probe['staged_skills']), {})
+        self.assertEqual(skills, h.BUILTIN_SKILLS)
+        self.assertEqual(agents, h.BUILTIN_AGENTS)
+        self.assertEqual(plugins, h.MANAGED_PLUGINS)
+        probe = probes[-1]
         event = probe['event']
-        self.assertEqual(set(event['skills']) - set(probe['staged_skills']), h.BUILTIN_SKILLS)
-        self.assertEqual(set(event['agents']), h.BUILTIN_AGENTS)
-        self.assertEqual({p['name'] for p in event['plugins']}, h.MANAGED_PLUGINS)
-        self.assertEqual(h.init_contamination(event, probe['staged_skills']), {})
         # Reusing a managed name from a user-installed plugin is still contamination.
         event['plugins'][0]['path'] = '/user/plugin'
         self.assertIn('plugins', h.init_contamination(event, probe['staged_skills']))
@@ -915,8 +972,21 @@ class HarnessTests(unittest.TestCase):
         selection = {case['id'] for case in CASES if 'expected_reads' in case}
         self.assertEqual(selection, set(range(83, 97)))
         self.assertEqual(selection, {case['routing_case_id'] for case in behaviour if 'routing_case_id' in case})
-        self.assertEqual(len(CASES), 62)
-        self.assertEqual(len(h.SKILLS), 7)
+        self.assertEqual(len(CASES), 64)
+        self.assertEqual(len(h.SKILLS), 8)
+        # The retro is its own skill: it owns no planning playbook and reads no planning reference.
+        retro = {case['id']: case for case in CASES if case['expected'] == 'retrospective'}
+        self.assertEqual(set(retro), {77, 78, 79, 80, 85, 97})
+        # A generic "resume the approved plan" is planning's; it hands the saved retro on.
+        resume = next(case for case in CASES if case['id'] == 95)
+        self.assertEqual((resume['expected'], resume['handoff']), ('planning', 'retrospective'))
+        self.assertEqual(resume.get('expected_delivery_owner'), 'none')
+        self.assertFalse(set(resume['expected_reads']) & h.PLAYBOOKS)
+        for case in retro.values():
+            self.assertEqual(case.get('expected_delivery_owner', 'none'), 'none')
+            self.assertFalse(set(case.get('expected_reads', [])) & (h.PLAYBOOKS | {h.INDEX}))
+        self.assertNotIn('retrospective', h.DELIVERY_OWNERS)
+        self.assertEqual(next(case for case in CASES if case['id'] == 98)['expected'], 'none')
 
     def test_positional_cli_help_and_invalid_args_never_start_a_child(self):
         for args, expected in [(['--help'], 0), (['--unsupported'], 2), (['claude', '', '0'], 2)]:
@@ -933,7 +1003,7 @@ class HarnessTests(unittest.TestCase):
              patch.object(h, 'stage_project'), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(h.main(), 1)
         results = json.loads((self.root / 'results-claude.json').read_text())
-        self.assertEqual(len(results), 62)
+        self.assertEqual(len(results), 64)
         self.assertEqual(sum(not r['pass'] for r in results), 1)
 
     def test_run_preserves_transcript_reads_and_rejects_fixture_mutation(self):

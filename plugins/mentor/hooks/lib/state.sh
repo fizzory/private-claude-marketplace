@@ -861,6 +861,26 @@ mentor_plan_scan_summary() {
 # Word-boundary truncation length for mentor_plan_goal_line — see its own comment.
 MENTOR_GOAL_LINE_MAX=85
 
+# mentor_plan_is_retro <plan.md> — true when the saved `## Playbook` selection names the
+# retrospective skill: `retrospective` or the released `playbook-retrospective` alias, inline
+# after `## Playbook:` or on the next non-empty line after a bare `## Playbook` heading.
+# Hooks use it so a retro record is never steered through planning's step/topic wording.
+mentor_plan_is_retro() {
+  local plan_md="${1:-}"
+  [ -f "$plan_md" ] || return 1
+  awk '
+    /^## Playbook:/ { sel = $0; sub(/^## Playbook:[[:space:]]*/, "", sel); done = 1 }
+    !done && want && NF { sel = $0; done = 1 }
+    !done && /^## Playbook[[:space:]]*$/ { want = 1; next }
+    done { exit }
+    END {
+      n = split(sel, part, /[^A-Za-z0-9-]+/)
+      for (i = 1; i <= n; i++) if (part[i] == "retrospective" || part[i] == "playbook-retrospective") found = 1
+      exit !found
+    }
+  ' "$plan_md"
+}
+
 # mentor_plan_goal_line <plan_md> [section=goal] — echo the plan's `## <section>`
 # section's FIRST paragraph, reflowed to ONE line (Markdown wraps at ~90 cols, so a
 # raw line ends mid-sentence), tabs replaced by spaces (so it can never corrupt a

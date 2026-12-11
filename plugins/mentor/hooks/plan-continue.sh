@@ -32,6 +32,15 @@ stop_locked() {
   local slug next where reason
   slug="$(_mentor_run_locked stop "$state_dir" "$session" "$in_flight" "$limit")" || return 0
   [ -n "$slug" ] || return 0
+  if mentor_plan_is_retro "$state_dir/plans/$slug/plan.md"; then
+    local dir="$state_dir/plans/$slug" phase
+    if [ ! -f "$dir/evidence/synthesis.md" ]; then phase="rebuild the session and review it"
+    elif [ ! -f "$dir/verdicts/goal.md" ]; then phase="apply the accepted changes, deliver one PR per repository, then grade once"
+    else phase="close the record and send the retro report"; fi
+    reason="continue retro $slug: $phase (Claude session ${session:0:8}). Follow the retrospective skill."
+    jq -n --arg r "$reason" '{decision:"block",reason:$r}'
+    return 0
+  fi
   next="$(mentor_plan_step_scan "$state_dir/plans/$slug/plan.md" |
     awk -F'\t' '$1 == "STEP" && $5 == 0 && !found { print $2; found=1 }')"
   where="next step $next"

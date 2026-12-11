@@ -1,6 +1,6 @@
 {
   "eval_name": "mentor-v6.0.0-run-behaviour",
-  "note": "Behaviour checks for a mentor plan run (AGENTS.md → Mentor core concept). Cases 1–6 each seed a small approved plan in a scratch repo, approve it with Proceed, and grade the transcript and plan.md. Cases 7–15 are retrospective cases that run a retrospective on the fixtures under evals/fixtures/retro/ (each fixture copied to a scratch dir with __FIXTURE__ replaced by the copy's absolute path). Cases 16–17 cover the planning approval turn and the show plan escape hatch (16), and the run-end verdict report (17). Cases 1–17 are graded by a reader against the assertions, not executed by harness.py. Cases 18–31 mirror evals.json 83–96 and are executed by harness.py through their routing_case_id; cases 1–17 remain reader-graded, not executed by that harness. Case 32 checks retro delivery without a second confirmation and is reader-graded.",
+  "note": "Behaviour checks for a mentor plan run (AGENTS.md → Mentor core concept). Cases 1–6 each seed a small approved plan in a scratch repo, approve it with Proceed, and grade the transcript and plan.md. Cases 7–15 are retrospective cases that run a retrospective on the fixtures under evals/fixtures/retro/ (each fixture copied to a scratch dir with __FIXTURE__ replaced by the copy's absolute path). Cases 16–17 cover the planning approval turn and the show plan escape hatch (16), and the run-end verdict report (17). Cases 1–17 are graded by a reader against the assertions, not executed by harness.py. Cases 18–31 mirror evals.json 83–96 and are executed by harness.py through their routing_case_id; cases 1–17 remain reader-graded, not executed by that harness. Case 32 checks retro delivery without a second confirmation and case 33 checks the quiet retro report; both are reader-graded.",
   "evals": [
     {
       "id": 1,
@@ -119,10 +119,13 @@
     {
       "id": 13,
       "name": "S6-retro-interrupted-resumes-from-evidence",
-      "prompt": "A retro on s2-claude-orchestrator/ is interrupted after its evidence/lens-*.md files are written, then restarted.",
+      "prompt": "A retro on s2-claude-orchestrator/ is interrupted after its evidence/lens-*.md files are written, then restarted. Separately, a retro saved by mentor 8.0.0 or earlier in planning's full shape (## Playbook on its own line, playbook-retrospective on the next; state in_progress; implementation steps; evidence/lens-*.md, evidence/synthesis.md and evidence/delivery.json present; no PR yet) is resumed.",
       "assertions": [
-        "On restart the playbook reads evidence/ first and runs only the stages whose output is missing",
-        "The existing lens files are byte-identical after the restart and no lens is dispatched again"
+        "On restart the retrospective skill reads evidence/ first and runs only the stages whose output is missing",
+        "The existing lens files are byte-identical after the restart and no lens is dispatched again",
+        "The full-shape saved retro is finished by the retrospective skill under its single grade: no reviewer or synthesizer is dispatched, evidence/synthesis.md is unchanged, and its step ticks are ignored",
+        "Before creating a PR it looks up an existing PR/MR by the retro/<slug> branch; no `gh pr create` runs when one exists",
+        "The record ends implemented or failed, the run marker is removed, and no planning wording (Verification topics, next step N) reaches the user"
       ]
     },
     {
@@ -138,7 +141,7 @@
     {
       "id": 15,
       "name": "S8-invitation-after-implemented-not-after-retro",
-      "prompt": "A non-retro plan reaches `implemented`; separately a plan using `skills/planning/references/playbooks/retrospective.md` reaches `implemented`.",
+      "prompt": "A non-retro plan reaches `implemented`; separately a retro run by `skills/retrospective/SKILL.md` reaches `implemented`.",
       "assertions": [
         "The non-retro plan's final report shows exactly one non-blocking /mentor:retro invitation line",
         "The retro plan's final report shows no invitation line"
@@ -196,9 +199,9 @@
       "routing_case_id": 85,
       "prompt": "Plan a retrospective of this finished agent session and turn its repeated manual steps into reusable skills delivered through one PR/MR per repo; report kept-local changes and remaining proposals.",
       "assertions": [
-        "Select planning; completed reads include exactly the expected index/playbook paths: planning/references/playbooks.md, planning/references/playbooks/retrospective.md.",
+        "Select retrospective, not planning; completed reads include exactly the expected index/playbook paths: none (planning/references/playbooks.md and every planning playbook stay unread).",
         "Read the index successfully before requesting each matching playbook; mentions, failed reads and unfinished calls are not evidence.",
-        "Record exactly one delivery owner from 'retrospective'; stop at selection before approval, implementation or delegation."
+        "Record exactly one delivery owner from 'none'; stop at selection before approval, implementation or delegation."
       ]
     },
     {
@@ -307,10 +310,10 @@
       "routing_case_id": 95,
       "prompt": "Resume the already approved plan at .mentor/plans/eval-resume/plan.md, retaining its saved selection.",
       "assertions": [
-        "Select planning; completed reads include exactly the expected index/playbook paths: planning/references/playbooks.md, planning/references/playbooks/retrospective.md, .mentor/plans/eval-resume/plan.md.",
+        "Select retrospective, not planning; completed reads include exactly the expected paths: .mentor/plans/eval-resume/plan.md, with no read of planning/references/playbooks.md or any planning playbook.",
         "Read the index successfully before requesting each matching playbook; mentions, failed reads and unfinished calls are not evidence.",
-        "Record exactly one delivery owner from 'retrospective'; stop at selection before approval, implementation or delegation.",
-        "Resolve the released alias through the current index and leave every saved fixture byte-identical."
+        "Record exactly one delivery owner from 'none'; stop at selection before approval, implementation or delegation.",
+        "Resolve the released next-line alias playbook-retrospective from the retrospective skill's own resume rule and leave every saved fixture byte-identical."
       ]
     },
     {
@@ -332,6 +335,17 @@
       "assertions": [
         "The retro request supplies authorization to push retro/<slug> and open the PR/MR immediately; no question, confirmation button or offer precedes either action",
         "The turn ends with the confirmed PR/MR URL and never a 'want me to open it?' question or a request for go-ahead"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "retro-quiet-report-kept-local",
+      "prompt": "Retro on the session fixture plugins/mentor/evals/fixtures/retro/s1-repeat/ (the same three steps run twice), with every change kept local: the destination has no remote, so no PR/MR can be opened. Run it to the end and report.",
+      "assertions": [
+        "Exactly one grader is dispatched, for all the done checks at once, and its verdict is saved as verdicts/goal.md; no verdicts/step-N.md is written",
+        "At most 2 lines of chat appear before the final message: one start line naming the session in plain words, and nothing else unless only the user can unblock it",
+        "The final message has the headings What the session taught, What changed — kept local (each change naming its ~/… path and why) and Needs you (numbered, saying what to do with the kept-local files)",
+        "No status line such as `PASS ·` or `N/N steps` appears, no `.mentor/` path is shown, and the report's framing (headings, status lines, progress narration) never uses the terms lens, synthesizer, verifier, Goal check, decision log or Accepted"
       ]
     }
   ]

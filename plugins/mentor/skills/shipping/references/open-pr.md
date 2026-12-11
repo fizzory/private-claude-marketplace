@@ -100,7 +100,7 @@ check its author/title and target, since push options do not retarget an existin
 A pushed branch or compare URL is never evidence of an open PR/MR.
 
 A retro body over a host length limit is trimmed by its template's **Trimming for host
-length limits** rule ([pr-body.md](../../planning/references/playbooks/retrospective/pr-body.md))
+length limits** rule ([pr-body.md](../../retrospective/references/pr-body.md))
 and must pass `retro-pr-body-check.sh` again before upload.
 
 ## Other hosts and failures

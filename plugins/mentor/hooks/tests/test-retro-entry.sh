@@ -56,5 +56,13 @@ chk 'paused note is preserved' grep -q 'paused: row 2' "$STATE/plans/demo/.state
 printf '{"state":"implemented"}\n' > "$STATE/plans/demo/.state.json"
 chk 'completed run does not prevent a fresh retro' run
 chk 'completed run is not surfaced as active' test ! -s "$ROOT/out"
+echo '== A slim retro record (retrospective skill) is surfaced for resume too =='
+mkdir -p "$STATE/plans/slim"
+printf '%s\n' '# Retro — 2026-12-01: demo' '' 'Goal: lessons into skills' '' '## Playbook: retrospective' '' '## Changes' '' '## Goal check' '' '## Decision log' > "$STATE/plans/slim/plan.md"
+printf '{"state":"in_progress"}\n' > "$STATE/plans/slim/.state.json"
+printf 'slug=slim\nstarted=2026-12-01T00:00:00Z\n' > "$STATE/.run-entry-session"
+chk 'slim in-progress retro reaches the identity check' run
+chk 'entry surfaces the slim slug' grep -qx 'EXISTING_RUN=slim' "$ROOT/out"
+rm -f "$STATE/.run-entry-session"; rm -rf "$STATE/plans/slim"
 echo "RESULT: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = "0" ]

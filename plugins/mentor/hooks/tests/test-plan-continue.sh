@@ -242,6 +242,33 @@ for transition in takeover closure; do
   chk "$transition: former marker and companions remain absent" test -z "$(find "$STATE" -maxdepth 1 -name ".run-$SID*")"
 done
 
+echo "== Retro records get retro wording, never planning's =="
+write_retro_slim() {
+  printf '%s\n' '# Retro — 2026-12-01: demo' '' 'Goal: lessons into skills' '' '## Playbook: retrospective' '' \
+    '## Changes' '' '## Goal check' '' '`true`' '' '## Decision log' '' > "$PLAN/plan.md"
+}
+fresh_mark() { rm -f "$STATE"/.run-*; mark; }
+reset; write_retro_slim; fresh_mark; run
+chk "slim retro: blocks the stop"                   blocks
+chk "slim retro: names the first retro phase"       has "continue retro demo: rebuild the session and review it" "$OUT"
+chk "slim retro: no Verification wording"           hasnt "Verification" "$OUT"
+chk "slim retro: no After Proceed wording"          hasnt "After Proceed" "$OUT"
+chk "slim retro: no next-step wording"              hasnt "next step" "$OUT"
+mkdir -p "$PLAN/evidence"; : > "$PLAN/evidence/synthesis.md"; fresh_mark; run
+chk "slim retro after synthesis: names deliver + one grade" has "deliver one PR per repository, then grade once" "$OUT"
+mkdir -p "$PLAN/verdicts"; : > "$PLAN/verdicts/goal.md"; fresh_mark; run
+chk "slim retro after the grade: names the report"   has "send the retro report" "$OUT"
+reset
+printf '%s\n' '# Retro' '' '## Implementation steps' '' '1. Edit skill A' '   - Done when: `true`' '' \
+  '## Playbook' '' 'playbook-retrospective' '' '## Goal check' '' '`true`' '' '## Decision log' '' > "$PLAN/plan.md"
+fresh_mark; run
+chk "full-shape retro (released alias): blocks"      blocks
+chk "full-shape retro: names a retro phase"          has "continue retro demo:" "$OUT"
+chk "full-shape retro: no Verification wording"      hasnt "Verification" "$OUT"
+chk "full-shape retro: no After Proceed wording"     hasnt "After Proceed" "$OUT"
+chk "full-shape retro: no next-step wording"         hasnt "next step" "$OUT"
+rm -rf "$PLAN/evidence"; reset
+
 echo "== Fail-open edges =="
 reset; OUT="$(printf 'not json' | HOME="$SANDBOX" bash "$HOOK" 2>/dev/null)"; RC=$?
 chk "malformed stdin → exit 0, no block"       allows

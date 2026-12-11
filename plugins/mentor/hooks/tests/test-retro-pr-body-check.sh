@@ -80,7 +80,7 @@ good; cat >> "$body" <<'EOF'
 </details>
 EOF
 chk 'internal terms and evidence inside details pass' run "$body"
-python3 - "$HOOKS/../skills/planning/references/playbooks/retrospective/pr-body.md" "$ROOT/example.md" <<'PY'
+python3 - "$HOOKS/../skills/retrospective/references/pr-body.md" "$ROOT/example.md" <<'PY'
 import re, sys
 from pathlib import Path
 text = Path(sys.argv[1]).read_text().split('**Example**', 1)[1]

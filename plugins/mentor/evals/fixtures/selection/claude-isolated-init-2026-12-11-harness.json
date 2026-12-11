@@ -1,0 +1,93 @@
+{
+  "source": "system/init of a live harness child (case 3), 2026-12-11, harness flags and child env, ORCA_* and CLAUDE_CODE_PLUGIN_DIRS unset; staged the eight mentor skills. cc-plugin-easel (builtin) loaded only in the first parallel batch.",
+  "staged_skills": [
+    "planning",
+    "grilling",
+    "previewing",
+    "merging",
+    "shipping",
+    "constitution-authoring",
+    "frontend-self-ex-review",
+    "retrospective"
+  ],
+  "event": {
+    "type": "system",
+    "subtype": "init",
+    "skills": [
+      "constitution-authoring",
+      "frontend-self-ex-review",
+      "grilling",
+      "merging",
+      "planning",
+      "previewing",
+      "retrospective",
+      "shipping",
+      "deep-research",
+      "design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "agents": [
+      "claude",
+      "Explore",
+      "general-purpose",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ],
+    "plugins": [
+      {
+        "name": "cc-plugin-sec-default",
+        "path": "builtin",
+        "source": "cc-plugin-sec-default@builtin"
+      },
+      {
+        "name": "cc-plugin-agents-md",
+        "path": "builtin",
+        "source": "cc-plugin-agents-md@builtin"
+      },
+      {
+        "name": "cc-plugin-telemetry",
+        "path": "builtin",
+        "source": "cc-plugin-telemetry@builtin"
+      },
+      {
+        "name": "cc-plugin-privacy",
+        "path": "builtin",
+        "source": "cc-plugin-privacy@builtin"
+      },
+      {
+        "name": "cc-plugin-plugin-authoring",
+        "path": "builtin",
+        "source": "cc-plugin-plugin-authoring@builtin"
+      },
+      {
+        "name": "cc-plugin-verbs",
+        "path": "builtin",
+        "source": "cc-plugin-verbs@builtin"
+      },
+      {
+        "name": "cc-plugin-easel",
+        "path": "builtin",
+        "source": "cc-plugin-easel@builtin"
+      }
+    ],
+    "mcp_servers": []
+  }
+}

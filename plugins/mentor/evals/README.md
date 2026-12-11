@@ -1,16 +1,17 @@
 # Routing and playbook-selection evals
 
 `hooks/tests/` proves the scripts behave. This proves the **descriptions** do: that a
-user's phrasing reaches the skill it should, and avoids its six siblings.
+user's phrasing reaches the skill it should, and avoids its seven siblings.
 
-Mentor ships seven user-facing skills (`planning`, `grilling`, `previewing`, `merging`,
-`shipping`, `constitution-authoring`, `frontend-self-ex-review`). Planning reads
-six playbooks (software-change, retrospective, investigation, hillclimb, prototype and deployment) as references through
-[`skills/planning/references/playbooks.md`](../skills/planning/references/playbooks.md).
-Both forward planning and single-session retrospective requests must select `planning`;
-reference selection happens within that flow. Other collisions still matter, such as
+Mentor ships eight user-facing skills (`planning`, `grilling`, `previewing`, `merging`,
+`shipping`, `constitution-authoring`, `frontend-self-ex-review`, `retrospective`). Planning reads
+five playbooks (software-change, investigation, hillclimb, prototype and deployment) as references through
+[`skills/planning/references/playbooks.md`](../skills/planning/references/playbooks.md);
+the retrospective is its own skill, not a playbook.
+Forward planning requests must select `planning`, and reference selection happens within
+that flow; single-session retrospective requests must select `retrospective`. Other collisions still matter, such as
 `previewing` stealing `frontend-self-ex-review`'s screen-review queries. The harness
-stages **all seven skills at once** and records which one wins. Selection cases additionally prove which reference files were read, in order, before work starts.
+stages **all eight skills at once** and records which one wins. Selection cases additionally prove which reference files were read, in order, before work starts.
 
 Note the skill names are the **skill** names, not the command names: since v2.18.0 no
 skill shares a name with a command (`/mentor:plan` → skill `planning`, and so on), which
@@ -46,7 +47,7 @@ not use `--bare`, an empty config directory, or caller-supplied isolation settin
 
 The `system`/`init` guard fails closed on absent/malformed inventories, unexpected skills,
 agents or plugins, and any MCP server, reporting `incomplete (contaminated)` with what
-loaded. Its explicit name sets allow only the seven staged skills, 22 measured built-in
+loaded. Its explicit name sets allow only the eight staged skills, 22 measured built-in
 skills, seven measured built-in agents and five managed plugins. Managed plugin records
 must also have `path: builtin` and their matching `@builtin` source. No prefix wildcard or
 runtime auto-allowlisting is used. The measured probe inventory is saved in
@@ -106,6 +107,15 @@ are now compatibility aliases in the playbook index. The four retro cases (#77�
 now expect `planning`; neither playbook is staged as a public skill. The recorded
 baselines above predate the conversion and need a fresh run.
 
+**v8.1.0** makes the retrospective its own skill again, so the harness stages 8 skills
+(`retrospective` joined) and planning has no retrospective playbook. Cases 77–80 expect
+`retrospective`; selection cases 85 and 95 expect `retrospective` with delivery owner
+`none` and no planning index or playbook read. It adds #97 ("turn this session into a
+skill", `retrospective`) and #98 (harvest every session of a project, loom's job, `none`).
+The two recorded #85 transcripts (`claude-live-failures.json`, `claude-selection-placeholder.json`)
+picked `planning` under 8.0.0; the offline tests replay them under that released case and
+owner set and assert that today's case 85 rejects them.
+
 ## Fixture and selection boundary
 
 The harness runs `seed.py` for **every** case and repetition. No manual seeding is needed.
@@ -132,7 +142,7 @@ History to recheck: [2]
 ```
 
 Allowed owners are exactly `none`, `general`, `general flow` (an explicit alias for
-`general`), `software-change`, `retrospective`, `investigation`, `hillclimb`,
+`general`), `software-change`, `investigation`, `hillclimb`,
 `prototype`, or `deployment`. JSON has exactly the two shown keys; history is an array of distinct positive
 integer step numbers. The labeled history also accepts exactly `none` or `nothing` for
 `[]`, and its array must fit on one line. Each field occupies its whole line with no
@@ -173,8 +183,8 @@ readers are unsupported as read evidence.
 |---|---|---|---|
 | 83 | planning | index → software-change | software-change |
 | 84 | planning | index only (original writing) | general |
-| 85 | planning | index → retrospective | retrospective |
-| 86 | planning | index → software-change; no retrospective | software-change |
+| 85 | retrospective | none (the retro is its own skill) | none |
+| 86 | planning | index → software-change | software-change |
 | 87 | planning | index → investigation | investigation |
 | 88 | none | none (ordinary how/why) | none |
 | 89 | planning | index → hillclimb | hillclimb or general, exactly one |
@@ -183,7 +193,7 @@ readers are unsupported as read evidence.
 | 92 | previewing | none (mock-up request) | none |
 | 93 | planning | index → hillclimb + software-change | software-change only |
 | 94 | planning | saved plan, index → software-change (released inline alias) | software-change |
-| 95 | planning | saved plan, index → retrospective (released next-line alias) | retrospective |
+| 95 | retrospective | saved plan only (released next-line alias, no index) | none |
 | 96 | planning | saved plan/verdict, principles, index → software-change | software-change; no supported history re-check |
 
 The non-software hillclimb accepts either owner expressly permitted by its reference;
@@ -238,9 +248,9 @@ which skill fires — no question on a reversible fork, a pause on an always-pau
 decision-log row per choice, a verifier before every tick, a mid-run product call decided without pausing, and
 a non-code goal picking no playbook. Cases 1–6 each seed a scratch repo with an approved
 plan; cases 7–17 set up the state their prompt names. Each is
-graded by a reader against its assertions; `harness.py` does not run cases 1–17. Cases 18–31 mirror routing/selection cases 83–96 through `routing_case_id` and are executed by the harness. Their pre-approval scope is the selection boundary described above; full-run behaviour remains reader-graded. Case 32 checks that a retro opens its PR/MR without a second confirmation and is reader-graded.
+graded by a reader against its assertions; `harness.py` does not run cases 1–17. Cases 18–31 mirror routing/selection cases 83–96 through `routing_case_id` and are executed by the harness. Their pre-approval scope is the selection boundary described above; full-run behaviour remains reader-graded. Case 32 checks that a retro opens its PR/MR without a second confirmation, and case 33 checks the quiet retro report (one grader saved as `verdicts/goal.md`, a start line, then a report with no machinery in its framing); both are reader-graded.
 
-v6.1.0 adds cases 7–15 for the retrospective playbook (scenarios S1–S8; S5 is two cases,
+v6.1.0 adds cases 7–15 for the retrospective (scenarios S1–S8; S5 is two cases,
 #11 and #12): a plain repeated
 procedure becoming one Accepted new-skill row, a compacted Claude orchestrator with opaque
 delegates, a Codex orchestrator linked by `parent_thread_id`, resume dedupe by `uuid`,

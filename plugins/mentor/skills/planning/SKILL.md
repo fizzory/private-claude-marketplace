@@ -4,14 +4,8 @@ description: >
   Plan and run goals with one approval, a durable .mentor/ plan and independent
   checks. Use to create a plan (including design or scope before work),
   run a goal end to end, or continue executing an identified approved .mentor/ plan.
-  Also use for retrospectives of the current or one named finished agent session:
-  "retro", "retrospective", "reflect on this session", "lessons learned",
-  "what should become a skill", "turn this session into a skill",
-  "turn what I keep doing into a skill", "lessons from today's session",
-  "look back over what we did", or "worth saving as a reusable skill or a tweak to an
-  existing one". Rebuilds from disk even for empty, short or compacted threads,
-  opens PRs/MRs for skill changes without plan approval; reports proposals.
-  NOT for batch harvesting across sessions (loom), progress/status recall or handoff
+  NOT for looking back at a finished session to turn its lessons into skills (the
+  retrospective skill), batch harvesting across sessions (loom), progress/status recall or handoff
   notes, routine plan-document edits, direct edits/refactors without a plan or
   end-to-end request, ordinary how/why questions, standalone shipping/merging,
   or bare mockups (previewing).
@@ -49,14 +43,10 @@ inside the gate-exempt `.mentor/` tree. Do not run
 repo-mutating shell commands during planning either; Bash is not enforced,
 but the rule is the same.
 
-**Retrospective exception (all approval and run rules below):** for a requested
-retrospective, follow [the retrospective playbook](references/playbooks/retrospective.md)
-→ **Planning entry** instead of arming or approving a plan gate, asking pre-run
-questions, or using the generic ship/merge tail. Keep the plan, decision log,
-independent checks and Done review; PR review is the human gate, so the retro runs
-through confirmed PR/MR delivery without an approval stop or a go-ahead question
-(playbook → **3. Extra always-pause items (the run)**). This exception applies
-on natural-language entry and resume too; never clear an existing live edit gate.
+**Retrospectives are not planned here.** A retro request, or a saved plan whose
+`## Playbook` names `retrospective` or `playbook-retrospective`, belongs to the
+[retrospective skill](../retrospective/SKILL.md): hand it over without arming or
+approving a gate, and never clear an existing live edit gate.
 
 ## Step 0 — Gate & constitution {#gate}
 
@@ -1016,11 +1006,11 @@ drafts, feedback, and tracked writes**).
 8. `set <slug> implemented` closes the run. Report the verdict line below.
    After reporting, offer
    a retrospective in one line (`/mentor:retro` in Claude Code; on other hosts, ask for a
-   retrospective of this session) to turn this session's lessons into skills — a
+   retro of this session, which the retrospective skill runs) to turn this session's
+   lessons into skills — a
    non-blocking invitation so repeated steps become reusable without the human having to
-   ask. Skip the offer when this plan's `## Playbook` resolves through the index to
-   `retrospective` (including `playbook-retrospective`); a retro inviting its own retro
-   is noise.
+   ask. Skip the offer when this plan's `## Playbook` names `retrospective` (including
+   `playbook-retrospective`); a retro inviting its own retro is noise.
 
 For every terminal report (`PASS`, `paused`, or `failed`), send one verdict line:
 

@@ -1,0 +1,84 @@
+{
+  "source": "system/init of a live harness child (case 99), 2026-12-12, harness flags and child env, ORCA_* and CLAUDE_CODE_PLUGIN_DIRS unset; staged the eight mentor skills. Records the new built-in skill eval-builder, which every case of the v9.0.0 live run loaded.",
+  "staged_skills": [
+    "planning",
+    "grilling",
+    "previewing",
+    "merging",
+    "shipping",
+    "constitution-authoring",
+    "interface-design",
+    "retrospective"
+  ],
+  "event": {
+    "type": "system",
+    "subtype": "init",
+    "skills": [
+      "constitution-authoring",
+      "grilling",
+      "interface-design",
+      "merging",
+      "planning",
+      "previewing",
+      "retrospective",
+      "shipping",
+      "deep-research",
+      "design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "eval-builder",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "agents": [
+      "claude",
+      "Explore",
+      "general-purpose",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ],
+    "plugins": [
+      {
+        "name": "cc-plugin-sec-default",
+        "path": "builtin",
+        "source": "cc-plugin-sec-default@builtin"
+      },
+      {
+        "name": "cc-plugin-agents-md",
+        "path": "builtin",
+        "source": "cc-plugin-agents-md@builtin"
+      },
+      {
+        "name": "cc-plugin-telemetry",
+        "path": "builtin",
+        "source": "cc-plugin-telemetry@builtin"
+      },
+      {
+        "name": "cc-plugin-privacy",
+        "path": "builtin",
+        "source": "cc-plugin-privacy@builtin"
+      },
+      {
+        "name": "cc-plugin-plugin-authoring",
+        "path": "builtin",
+        "source": "cc-plugin-plugin-authoring@builtin"
+      }
+    ],
+    "mcp_servers": []
+  }
+}

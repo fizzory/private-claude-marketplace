@@ -348,7 +348,7 @@ A design that aims for "lowest text" tends to move meaning into hover. In one pl
 the preview mockup drew a tooltip open; the UX decision, the build step and the design
 pass all accepted it. Only a Verification topic, at the end, failed it: recovery hints
 shown only on hover, which keyboard users cannot reach. That forced a fix round, and
-the touch path was accepted as a known gap. `frontend-self-ex-review` already accepts a
+the touch path was accepted as a known gap. `interface-design` already accepts a
 proposed design and already flags a tooltip that is the only carrier of essential
 information; the problem was only when it ran. §4 step 2 runs it on the mockup before
 approval, and software-change's Run rules run it again on the built UI before that

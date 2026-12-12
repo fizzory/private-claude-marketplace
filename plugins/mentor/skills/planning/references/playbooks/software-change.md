@@ -130,8 +130,9 @@ a feature-flag flip, a config or secret change, or a deploy: numbered **Before m
   already dirty, or a path the plan keeps imports or references it, leave it and log a
   `review?: needed` row. Log the pass itself as one decision-log row.
 - **Self-explanation audit before a UI step's grade**: when the plan's goal or
-  constraints ask for a minimal-copy or self-explanatory UI, run
-  `Skill(skill="mentor:frontend-self-ex-review")` in audit mode on the built UI before
+  constraints ask for a minimal-copy or self-explanatory UI, or any of `interface-design`'s
+  principles, run
+  `Skill(skill="mentor:interface-design")` in audit mode on the built UI before
   the first grade of each step that builds or changes that UI, and hand its findings to
   that step's verifier. The grader then judges the work with the audit in view, instead
   of a Verification topic meeting the same finding after every step is ticked. When that

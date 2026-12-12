@@ -49,7 +49,7 @@
         "permissionMode": "default",
         "slash_commands": [
           "constitution-authoring",
-          "frontend-self-ex-review",
+          "interface-design",
           "grilling",
           "merging",
           "planning",
@@ -133,7 +133,7 @@
         ],
         "skills": [
           "constitution-authoring",
-          "frontend-self-ex-review",
+          "interface-design",
           "grilling",
           "merging",
           "planning",

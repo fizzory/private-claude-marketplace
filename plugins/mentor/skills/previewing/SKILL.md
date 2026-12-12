@@ -303,13 +303,15 @@ the same checks, one fragment at a time, reading the plan and `_ids.md` by headi
    counts. A build that stops before assembly resumes from these lines (§1) instead of regenerating every
    fragment.
 2. **Self-explanation audit**, only when the page mocks up a UI surface, the plan's goal or constraints ask
-   for a minimal-copy or self-explanatory UI, and the plan is not yet approved (a §7 regeneration after
+   for a minimal-copy or self-explanatory UI, or any of `interface-design`'s principles, and the plan is not yet approved (a §7 regeneration after
    approval skips it; software-change's Run rules audit the built UI then): dispatch one agent that runs
-   `Skill(skill="mentor:frontend-self-ex-review")` in audit mode on the passed cells fragments and returns
+   `Skill(skill="mentor:interface-design")` in audit mode on the passed cells fragments and returns
    findings only, so no mockup HTML enters the main thread (serially, when delegation is unavailable). A
    low-text design tends to move meaning into hover, and catching that on the mockup costs nothing, where
    catching it in Verification costs a fix round. Each finding that needs a product call becomes a
-   `QUESTION:` item routed in step 3; every other finding becomes a decision-log row in the plan (§6's
+   `QUESTION:` item routed in step 3 (a finding one of the skill's five principles or its accessibility
+   guards already settles — e.g. borders, motion, action placement, text buttons, toasts — is not a
+   product call); every other finding becomes a decision-log row in the plan (§6's
    columns, `review?: needed`, then `record-write` as §6 does). Then regenerate `90-decisions.html` and
    `00-head.html` (for the new stamp) and record them in `_built.md` before step 4 assembles, so the page is
    not stale on delivery; §7 does not run inside §4. The mockup is not redrawn for these findings.

@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).parent.resolve()
 REPO_SKILLS = (HERE / ".." / "skills").resolve()
 SKILLS = ["planning", "grilling", "previewing", "merging", "shipping",
-          "constitution-authoring", "frontend-self-ex-review", "retrospective"]
+          "constitution-authoring", "interface-design", "retrospective"]
 INDEX = "planning/references/playbooks.md"
 PLAYBOOKS = {f"planning/references/playbooks/{name}.md" for name in
              ("software-change", "investigation", "hillclimb", "prototype", "deployment")}
@@ -30,7 +30,7 @@ DELIVERY_OWNERS["general flow"] = "general"
 # Keep exact names: a prefix wildcard would silently admit an installed competitor.
 BUILTIN_SKILLS = {"artifact-capabilities", "artifact-diagramming", "batch",
                   "claude-api", "claude-approvals", "code-review", "dataviz", "debug",
-                  "deep-research", "design", "design-sync", "doctor",
+                  "deep-research", "design", "design-sync", "doctor", "eval-builder",
                   "fewer-permission-prompts", "loop", "plugin-authoring", "run",
                   "run-skill-generator", "schedule", "simplify", "slides",
                   "update-config", "verify", "workflow-authoring"}

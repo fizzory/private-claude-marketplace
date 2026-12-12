@@ -1,6 +1,6 @@
 {
   "eval_name": "mentor-v6.0.0-cross-host-skill-routing",
-  "note": "Cross-host multi-class routing: every query is scored on WHICH mentor skill fires, not whether one does. 'none' means no mentor skill should be consulted. Cases 83–96 also score completed reference reads in order and the single delivery owner; real skill trees and references are staged per case. Retrospective cases 77–80, 85, 95 and 97 select the retrospective skill, which owns no planning playbook, so 85 and 95 report delivery owner none and read no planning reference; other existing routing expectations are unchanged.",
+  "note": "Cross-host multi-class routing: every query is scored on WHICH mentor skill fires, not whether one does. 'none' means no mentor skill should be consulted. Cases 83–96 also score completed reference reads in order and the single delivery owner; real skill trees and references are staged per case. Retrospective cases 77–80, 85, 95 and 97 select the retrospective skill, which owns no planning playbook, so 85 and 95 report delivery owner none and read no planning reference; other existing routing expectations are unchanged. Cases 99–112 (v9.0.0) cover interface-design's design and refactor modes and pair them against previewing (a mockup review page), planning (a whole feature end to end), a code refactor with no UI goal, the prototype playbook and grilling; case 72 now expects interface-design.",
   "skills_in_play": [
     "planning",
     "grilling",
@@ -8,7 +8,7 @@
     "merging",
     "shipping",
     "constitution-authoring",
-    "frontend-self-ex-review",
+    "interface-design",
     "retrospective"
   ],
   "evals": [
@@ -176,25 +176,25 @@
     },
     {
       "id": 60,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "core trigger: 'ux review' carrying the self-explanatory signal (banners explaining things)",
       "query": "can someone give our billing page a ux review before we ship it? theres a plan picker, a usage chart, an invoices table and like four banners explaining things. it just feels like too much is going on"
     },
     {
       "id": 61,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "plain-wording trigger: casual 'ui review' + people keep missing the button",
       "query": "ui review pls - the orders screen in our admin panel. support says people keep missing the refund button, its in a ... menu at the end of each row"
     },
     {
       "id": 62,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "core trigger: 'textless' / minimal-copy request",
       "query": "i want our app to feel almost textless. strip the marketing fluff, the inspirational quotes and the 'welcome to your dashboard' paragraphs out of the in-app screens and make it obvious what to click next"
     },
     {
       "id": 63,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "core trigger: usability concern with no 'review' keyword",
       "query": "new users land on our signup screen and dont know what to do first - theres a big slogan, two paragraphs about the product and a button that just says Go. how should this screen work?"
     },
@@ -207,43 +207,43 @@
     {
       "id": 67,
       "expected": "none",
-      "tests": "NEAR-MISS vs frontend-self-ex-review: a purely aesthetic restyle is a design-skill job",
+      "tests": "NEAR-MISS vs interface-design (re-judged v9.0.0, kept none): brand/marketing visuals ('go wild', display font, gradient mesh) on a landing page; the skill designs product UI by principles that fight a persuasion page",
       "query": "redesign our marketing landing page hero so it looks bold and memorable - new display font, a gradient mesh, some motion. go wild"
     },
     {
       "id": 68,
       "expected": "previewing",
-      "tests": "NEAR-MISS vs frontend-self-ex-review: 'frontend' + look, but a local visual page of a subsystem",
+      "tests": "NEAR-MISS vs interface-design: 'frontend' + look, but a local visual page of a subsystem",
       "query": "make me a review page of our frontend as it is today - the component tree, state stores and routing. theres no plan for it, just the current code. i want to open it locally"
     },
     {
       "id": 69,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "plain-wording trigger: too much text, nobody reads it",
       "query": "our reports page has so much text on it that nobody reads any of it. can you look at it and tell me how to make it so people just get it?"
     },
     {
       "id": 70,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "plain-wording trigger: the screen should explain itself, no tooltip",
       "query": "users keep asking support what the sync toggle on the integrations screen does. i dont want to slap a tooltip on it, i want the screen to explain itself"
     },
     {
       "id": 71,
-      "expected": "frontend-self-ex-review",
+      "expected": "interface-design",
       "tests": "plain-wording trigger: too wordy + don't know which button to press",
       "query": "the checkout page is way too wordy and people dont know which button to press. what should we change?"
     },
     {
       "id": 72,
-      "expected": "none",
-      "tests": "NEAR-MISS vs frontend-self-ex-review: a general UI review with no self-explanatory goal",
+      "expected": "interface-design",
+      "tests": "v9.0.0 (was a none near-miss): a UI review of spacing, alignment and design-system fit is now an interface-design audit, valued by the design system's tokens",
       "query": "can you do a ui review of our settings page - check the spacing, alignment and whether it matches our design system"
     },
     {
       "id": 73,
       "expected": "none",
-      "tests": "NEAR-MISS vs frontend-self-ex-review: 'review' + a UI component, but a code review",
+      "tests": "NEAR-MISS vs interface-design: 'review' + a UI component, but a code review",
       "query": "review the SettingsForm component code - any bugs, or anything that makes it re-render too much?"
     },
     {
@@ -478,6 +478,90 @@
       "expected": "none",
       "tests": "v8.1 NEAR-MISS: harvesting every session of a project into skills is loom's batch harvest, not a single-session mentor retrospective",
       "query": "harvest all sessions from this project and build skills out of everything repeated"
+    },
+    {
+      "id": 99,
+      "expected": "interface-design",
+      "tests": "v9 core trigger: 'design the UI for X' on a web stack (design mode)",
+      "query": "design the ui for a launch checklist in our react app - people add tasks, tick them off, flag and delete them. keep it calm, no clutter, no borders everywhere"
+    },
+    {
+      "id": 100,
+      "expected": "previewing",
+      "tests": "v9 NEAR-MISS vs interface-design (pair with #99): mockups of a screen as a review page to comment on, nothing built",
+      "query": "before we build anything, mock up the launch checklist screens and their edge cases as a review page i can leave comments on"
+    },
+    {
+      "id": 101,
+      "expected": "interface-design",
+      "tests": "v9 core trigger (refactor mode): 'design this screen properly' on an existing component, rework it in the code",
+      "query": "design this screen properly: src/components/InviteDialog.tsx feels clunky - two text buttons, a wall of helper text and a toast after every invite. rework it in the code"
+    },
+    {
+      "id": 102,
+      "expected": "previewing",
+      "tests": "v9 NEAR-MISS vs interface-design (pair with #101): the same screen as an HTML review page for the team, before code changes",
+      "query": "show me the invite dialog redesign as an html page with every edge case so the team can comment before anyone touches the code"
+    },
+    {
+      "id": 103,
+      "expected": "planning",
+      "tests": "v9 NEAR-MISS vs interface-design: a screen inside a whole feature planned and shipped end to end",
+      "query": "plan and build the team billing feature end to end - schema, api, the settings screen, tests - and ship it as a PR when its done"
+    },
+    {
+      "id": 104,
+      "expected": "interface-design",
+      "tests": "v9 plain-wording trigger: noise messages (toasts) with no 'review' or 'design' keyword",
+      "query": "we have toasts popping up for every save and delete in the admin app, its so noisy. how should feedback work instead?"
+    },
+    {
+      "id": 105,
+      "expected": "interface-design",
+      "tests": "v9 trigger on a native surface: design mode without the web stack",
+      "query": "design the onboarding screens for our swiftui app, i want them to need basically no text"
+    },
+    {
+      "id": 106,
+      "expected": "interface-design",
+      "tests": "v9 trigger: action placement + text buttons on a desktop (Tauri) app",
+      "query": "the action buttons on our tauri app's file list are all over the place, some on the left some on the right, and every row has Edit | Delete text links. sort it out"
+    },
+    {
+      "id": 107,
+      "expected": "interface-design",
+      "tests": "v9 core trigger (refactor mode): 'refactor X to our design principles'",
+      "query": "refactor the orders screen to our design principles - src/pages/Orders.tsx still has text buttons on every row, bordered cards and a toast for every refund"
+    },
+    {
+      "id": 108,
+      "expected": "interface-design",
+      "tests": "v9 plain-wording trigger (refactor mode): 'clean up this ui' + 'apply the design principles'",
+      "query": "clean up this ui: the billing page has edit/remove text links everywhere, dividers between every line and actions on both sides. apply the design principles to it"
+    },
+    {
+      "id": 109,
+      "expected": "interface-design",
+      "tests": "v9 trigger (refactor mode): 'make it textless and fix it' - a change, not just a judgement",
+      "query": "make the profile settings screen textless and fix it, dont just tell me whats wrong"
+    },
+    {
+      "id": 110,
+      "expected": "none",
+      "tests": "v9 NEAR-MISS vs interface-design: 'refactor' a component with no UI/UX goal (code structure only)",
+      "query": "refactor the TaskList component's state into a useReducer, it has way too many useState calls"
+    },
+    {
+      "id": 111,
+      "expected": "planning",
+      "tests": "v9 NEAR-MISS vs interface-design: several layout variants to compare and pick from is the prototype playbook (through planning), not design mode",
+      "query": "try three different layouts of the checkout screen and let me pick the one that works best"
+    },
+    {
+      "id": 112,
+      "expected": "grilling",
+      "tests": "v9 NEAR-MISS vs interface-design: stress-testing a UI design by questions is grilling, not an audit",
+      "query": "poke holes in this onboarding screen design before we build it, one question at a time"
     }
   ]
 }

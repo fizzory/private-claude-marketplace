@@ -47,11 +47,11 @@
       }
     },
     {
-      "name": "ux-review",
+      "name": "interface-design",
       "skills": [
-        "frontend-self-ex-review"
+        "interface-design"
       ],
-      "fallback": "Use the portable skill directly from ordinary conversation; it needs no Mentor helper or .mentor state.",
+      "fallback": "Use the portable skill directly from ordinary conversation; it needs no Mentor helper or .mentor state. Design, refactor and verify on an HTML/CSS/JS-stack surface require the modern-web-guidance skill on both hosts (npx modern-web-guidance@latest install); the stack list and the approved-run, audit and native/CLI/chat exceptions are in skills/interface-design/SKILL.md \u2192 Step 1 \u2014 Setup check.",
       "claude": {
         "status": "supported",
         "test": "plugins/mentor/tests/test-dual-host-contract.sh"

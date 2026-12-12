@@ -4,13 +4,14 @@
 user's phrasing reaches the skill it should, and avoids its seven siblings.
 
 Mentor ships eight user-facing skills (`planning`, `grilling`, `previewing`, `merging`,
-`shipping`, `constitution-authoring`, `frontend-self-ex-review`, `retrospective`). Planning reads
+`shipping`, `constitution-authoring`, `interface-design`, `retrospective`). Planning reads
 five playbooks (software-change, investigation, hillclimb, prototype and deployment) as references through
 [`skills/planning/references/playbooks.md`](../skills/planning/references/playbooks.md);
 the retrospective is its own skill, not a playbook.
 Forward planning requests must select `planning`, and reference selection happens within
 that flow; single-session retrospective requests must select `retrospective`. Other collisions still matter, such as
-`previewing` stealing `frontend-self-ex-review`'s screen-review queries. The harness
+`previewing` stealing `interface-design`'s screen-review queries, or `interface-design` stealing
+`previewing`'s mockup pages and `planning`'s whole-feature goals. The harness
 stages **all eight skills at once** and records which one wins. Selection cases additionally prove which reference files were read, in order, before work starts.
 
 Note the skill names are the **skill** names, not the command names: since v2.18.0 no
@@ -26,7 +27,7 @@ python3 harness.py claude "" 1  # <host> <model> <reps-per-query>; empty model u
 python3 harness.py codex gpt-5.6-sol 2
 ```
 
-Needs the selected host CLI on PATH and its normal authentication. The 62 queries × reps run six
+Needs the selected host CLI on PATH and its normal authentication. The 78 queries × reps run six
 at a time, each in a fresh, automatically seeded project. Exit 0 requires every case to pass;
 a wrong pick, missing/unexpected/out-of-order read, wrong delivery owner, contamination,
 process error, timeout or incomplete transcript exits nonzero. No flags were added.
@@ -115,6 +116,21 @@ skill", `retrospective`) and #98 (harvest every session of a project, loom's job
 The two recorded #85 transcripts (`claude-live-failures.json`, `claude-selection-placeholder.json`)
 picked `planning` under 8.0.0; the offline tests replay them under that released case and
 owner set and assert that today's case 85 rejects them.
+
+**v9.0.0** renames `frontend-self-ex-review` to `interface-design` and gives it a design
+mode, so the staged skill name changed in `harness.py`, `evals.json` and the recorded
+selection fixtures (their inventories now show the new name; the source notes describe the
+original runs). #72 (a UI review of spacing, alignment and design-system fit) now expects
+`interface-design`: the skill audits against its principles, valued by the design system's
+tokens. #67 was re-judged and stays `none`: brand visuals on a marketing hero fight the
+principles. It adds #99–112: design-mode triggers (#99 web, #105 SwiftUI), refactor-mode
+triggers (#101 an existing component, #106 a Tauri app's action placement, #107–109 "refactor
+to our principles", "clean up this UI", "make it textless and fix it"), a noise-message
+trigger with no review keyword (#104), and near-misses that keep mockup review pages with
+`previewing` (#100 against #99, #102 against #101), a whole feature end to end with
+`planning` (#103), and a code refactor with no UI goal at `none` (#110; #73 stays the
+component code-review near-miss), and design-flavoured asks that belong to the prototype playbook through `planning` (#111) and to `grilling` (#112). The set is now 78 queries. None of this was measured live;
+re-baseline on the first run.
 
 ## Fixture and selection boundary
 
@@ -220,10 +236,10 @@ carries the skill that *should* win, or `none`. A binary label cannot express a
 collision, which is the whole point here.
 
 Many queries are near-misses chosen to be genuinely hard — an in-document re-phasing
-(#3), `previewing` vs `frontend-self-ex-review` on a page of the
+(#3), `previewing` vs `interface-design` on a page of the
 frontend (#68), `shipping` vs `merging` on "get it up as a PR" (#30), and keyword baits
 (`break up` commits, `split` a component, `review` a PR, `track` a sprint, a video-call
-meeting, the US constitution, a general UI review, a component code review) that share
+meeting, the US constitution, a component code review, a code refactor with no UI goal) that share
 vocabulary with a skill but must trigger nothing. The four v5.0.0 negatives (#6, #11,
 #13, #36) guard the opposite drift: a kept skill quietly absorbing a removed one's asks.
 

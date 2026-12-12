@@ -3,7 +3,8 @@ name: planning
 description: >
   Plan and run goals with one approval, a durable .mentor/ plan and independent
   checks. Use to create a plan (including design or scope before work),
-  run a goal end to end, or continue executing an identified approved .mentor/ plan.
+  run a goal end to end, prototype UI or layout variants to try and pick from,
+  or continue executing an identified approved .mentor/ plan.
   NOT for looking back at a finished session to turn its lessons into skills (the
   retrospective skill), batch harvesting across sessions (loom), progress/status recall or handoff
   notes, routine plan-document edits, direct edits/refactors without a plan or

@@ -43,7 +43,8 @@ and evidence of progress. Single point-in-time reads like `gate`/`verify` are fi
 A point-in-time verdict read before a new tick is also allowed. Every skill is an
 **independent primitive**: it may point at a sibling or execute a verdict just
 reached, but never claims the session's lifecycle or governs a sibling's internals —
-`frontend-self-ex-review` is the reference shape; a playbook is loaded *by* planning and only
+`interface-design` is the reference shape (it reads no mentor state; the caller's brief or
+the conversation tells it whether it is inside a plan or an approved run); a playbook is loaded *by* planning and only
 fills slots planning leaves open. The plan file is mentor's **primary** source of truth,
 never its only mode. Plan-file tracking provides per-prompt and SessionStart pointers
 and `record-write` / `drift` commands for a content-hash baseline (v6.3.0).
@@ -141,10 +142,10 @@ another host, invoke the matching skill or describe the same intent naturally.
 | `/mentor:grill [topic]` | One-question-at-a-time interview that sharpens a design's open decisions before you approve — also the route for a plan-quality review before approval. Asks only product calls; evidence- and constitution-settleable questions are settled without asking. Conversation only, pre-approval only. |
 | `/mentor:constitution [principles]` | Create/amend this repo's governing principles and autonomy contract (Always-pause list, Decision authority, Definition of done) at `.mentor/constitution.md` — versioned, committed, and honored by every plan and run. |
 
-`frontend-self-ex-review` has no command of its own; invoke it through natural language
-matching its `description:` or `Skill({"skill": "mentor:frontend-self-ex-review"})`.
+`interface-design` has no command of its own; invoke it through natural language
+matching its `description:` or `Skill({"skill": "mentor:interface-design"})`.
 The eight public skills are `planning`, `grilling`, `previewing`, `shipping`, `merging`,
-`constitution-authoring`, `frontend-self-ex-review` and `retrospective`.
+`constitution-authoring`, `interface-design` and `retrospective`.
 
 | Skill | What it does |
 |---|---|
@@ -155,7 +156,7 @@ The eight public skills are `planning`, `grilling`, `previewing`, `shipping`, `m
 | `shipping` | Finish the current branch, run the required checks, then push and open a PR with the Done review when inside a plan run. |
 | `merging` | Watch CI, triage a failure, obtain a fresh pre-merge grade and merge under the governing approval contract. |
 | `constitution-authoring` | Create, amend or inspect the project's principles and autonomy contract without starting a plan run. |
-| `frontend-self-ex-review` | **Self-explanatory UI review, feedback only** — say "make this screen self-explanatory", "make it textless", "too much text", or "users don't know what to click". Reviews a screen, component, flow, screenshot, or proposed design in one of two modes: **audit** (the default — findings tied to `file:line`, each with its proposed change tagged *small fix* or *needs a plan*) and **verify** (checks a change already made: states, ~360px, keyboard — reported as observed / executed / inferred / not tested). It writes no files and no plans; applying the feedback is follow-on work. A general UX/UI review without that goal doesn't trigger it. Cuts decorative and redundant copy by *purpose*, never by keyword, and keeps labels, constraints, consequences, and user content. Isolated from the rest of mentor: beyond the host-portability paragraph every mentor skill carries, it reads no mentor state and calls no mentor helper, so the folder can be copied into any project's skills directory. |
+| `interface-design` | **Design, refactor and review interfaces that explain themselves** — say "design the UI for …", "refactor this screen to our principles", "clean up this UI", "make this screen self-explanatory", "too much text", "too many toasts", or "users don't know what to click". Holds every screen to one principle set — lowest text and no noise messages, in-place icon controls instead of text buttons, actions at the inline-end, borderless, polished motion — with accessibility winning every conflict. Four modes read the same references and differ only in output: **design** (a new UI) and **refactor** (an existing one) edit the project's real UI source, never a mockup file; **audit** (findings tied to `file:line`, each with its proposed change tagged *small fix* or *needs a plan*; writes nothing) and **verify** (states, ~360px, keyboard, reduced motion, RTL — reported as observed / executed / inferred / not tested). Design, refactor and verify on an HTML/CSS/JS stack require the `modern-web-guidance` skill; native, CLI and chat surfaces skip it — scope and setup rules are in its [`SKILL.md`](skills/interface-design/SKILL.md). Cuts decorative and redundant copy by *purpose*, never by keyword, and keeps labels, constraints, consequences, and user content. Isolated from the rest of mentor: beyond the host-portability paragraph every mentor skill carries, it reads no mentor state and calls no mentor helper, so the folder can be copied into any project's skills directory. A review page of mockups stays `previewing`'s job. |
 
 Planning reads the following playbook references through
 [its index](skills/planning/references/playbooks.md); they have no public skill entry
@@ -608,6 +609,57 @@ Knobs — set under `env` in `~/.claude/settings.json` (a shell `export` won't r
 | `MENTOR_PLAN_OPENER` | `auto` (default) · `vscode` · `chrome` · `system` |
 | `MENTOR_PLAN_VSCODE_BIN` | Force the VSCode CLI binary (default: auto-detect `code` / `cursor` / `windsurf` / …) |
 | `MENTOR_PLAN_OPEN=off` | Disable auto-open entirely |
+
+## Changes in v9.0.0
+
+Compatibility decision: **breaking major: `frontend-self-ex-review` is renamed
+`interface-design` and now designs and refactors as well as reviews.** There is no skill under the old
+name; its only in-repo callers (previewing §4 step 2 and software-change's Run rules) are
+updated. A prompt, script, settings entry or saved plan that names `mentor:frontend-self-ex-review`
+must switch to `mentor:interface-design`. No `.mentor/` state changes.
+
+- **Three use cases, one principle set.** *Design* ("design the UI for …") builds a new UI;
+  *refactor* ("refactor this screen to our principles", "clean up this UI", "make it textless
+  and fix it") reworks an existing one; *review* is audit (findings) and verify (checks). All
+  four modes read the same two references and differ only in output. An ask to change a UI is
+  now refactor, no longer an audit.
+- **Design and refactor edit real source.** They never write a mockup file (a review page of
+  mockups stays `previewing`'s job), ask where the UI lives when the project has no UI source to write into (inside an
+  approved run they take the stack from the caller's brief or report the gap instead), and inside a
+  mentor plan before approval return a spec. Refactor audits the named surfaces first, applies
+  only changes confined to them and their children, preserves behaviour, data, semantics,
+  keyboard operation and every locale, and lists routing, data, business-rule, permission,
+  navigation and shared-component changes as *needs a plan*, unapplied. Both verify their own
+  changes.
+- **Five principles, accessibility first.** Lowest text and no noise messages, in-place icon
+  controls instead of text buttons, actions at the inline-end, borderless, polished motion
+  ("reveal on intent"). The conflict order is safety/accessibility/data, then task clarity,
+  then the principles, then visual minimalism. Hover reveal of row tools is accepted only with
+  a `:focus-within` reveal, a `(hover: none)` default, a visible entry point and a lift cue.
+- **Rules rewritten into their safe form.** An icon may stand in for any action whose meaning
+  is unmistakable and that has an accessible name; a placeholder may name only a
+  single-purpose inline field; reversible deletes use an inline undo, while irreversible ones
+  keep a confirmation that names scope and consequence; toasts give way to inline states
+  announced through a live region. A new `references/design-principles.md` carries the
+  mechanics (motion fallbacks, reduced motion, elevation, logical properties, RTL), and
+  `references/rationale.md` the reasoning.
+- **Setup check.** Design, refactor and verify on an HTML/CSS/JS stack (web, PWA, Electron, Tauri,
+  Capacitor, webviews) require the `modern-web-guidance` skill and stop with
+  `npx modern-web-guidance@latest install` when it is missing (inside an approved run they
+  record the gap instead). Audit notes its absence; native, CLI and chat surfaces skip it.
+- **No external design-skill preflight.** The skill owns borders, motion and action
+  placement; a project's design system still supplies the values.
+- **Callers.** Previewing and software-change run it in audit mode when a plan asks for a
+  minimal-copy or self-explanatory UI, or any of `interface-design`'s principles.
+- **Planning's description** now names prototyping UI or layout variants to try and pick from,
+  so "try three layouts and let me pick" reaches the prototype playbook through `planning`
+  (#111); bare mockups stay with `previewing`.
+- **Capability matrix.** The `ux-review` workflow is now `interface-design` and states the
+  modern-web-guidance requirement for both hosts.
+- **Evals.** #72 (a UI review of spacing and design-system fit) now expects
+  `interface-design`; #99–112 add design and refactor triggers and near-misses against
+  `previewing`, `planning` (including the prototype playbook), `grilling` and a code refactor
+  with no UI goal.
 
 ## Changes in v8.1.0
 

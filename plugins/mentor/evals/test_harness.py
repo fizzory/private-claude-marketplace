@@ -972,7 +972,7 @@ class HarnessTests(unittest.TestCase):
         selection = {case['id'] for case in CASES if 'expected_reads' in case}
         self.assertEqual(selection, set(range(83, 97)))
         self.assertEqual(selection, {case['routing_case_id'] for case in behaviour if 'routing_case_id' in case})
-        self.assertEqual(len(CASES), 64)
+        self.assertEqual(len(CASES), 78)
         self.assertEqual(len(h.SKILLS), 8)
         # The retro is its own skill: it owns no planning playbook and reads no planning reference.
         retro = {case['id']: case for case in CASES if case['expected'] == 'retrospective'}
@@ -987,6 +987,13 @@ class HarnessTests(unittest.TestCase):
             self.assertFalse(set(case.get('expected_reads', [])) & (h.PLAYBOOKS | {h.INDEX}))
         self.assertNotIn('retrospective', h.DELIVERY_OWNERS)
         self.assertEqual(next(case for case in CASES if case['id'] == 98)['expected'], 'none')
+        # v9.0.0: a design-system UI review is interface-design's; a marketing hero and a
+        # code-only refactor stay none; mockup pages and whole features keep their owners.
+        expected = {case['id']: case['expected'] for case in CASES}
+        self.assertEqual((expected[72], expected[67]), ('interface-design', 'none'))
+        self.assertEqual({i: expected[i] for i in (100, 102, 103, 110, 111, 112)},
+                         {100: 'previewing', 102: 'previewing', 103: 'planning', 110: 'none',
+                          111: 'planning', 112: 'grilling'})
 
     def test_positional_cli_help_and_invalid_args_never_start_a_child(self):
         for args, expected in [(['--help'], 0), (['--unsupported'], 2), (['claude', '', '0'], 2)]:
@@ -1003,7 +1010,7 @@ class HarnessTests(unittest.TestCase):
              patch.object(h, 'stage_project'), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(h.main(), 1)
         results = json.loads((self.root / 'results-claude.json').read_text())
-        self.assertEqual(len(results), 64)
+        self.assertEqual(len(results), 78)
         self.assertEqual(sum(not r['pass'] for r in results), 1)
 
     def test_run_preserves_transcript_reads_and_rejects_fixture_mutation(self):

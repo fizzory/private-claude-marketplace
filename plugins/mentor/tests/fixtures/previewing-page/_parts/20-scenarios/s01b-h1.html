@@ -1,0 +1,17 @@
+<div class="pv-hop" id="scn-S1b-h1" data-id="h1">
+<h5 class="pv-hop-h"><span class="pv-hop-n">h1</span> Terminal · imports approve</h5>
+<div class="pv-v" data-view="before">
+<figure class="pv-p2"><div class="pv-payload" data-src="cmd/imports/approve.go:Run"><pre class="pv-term" tabindex="0">$ imports approve 42
+<span data-d="chg">import 42: pending</span>
+<span data-d="del">hint: run imports skip 42 to drop it</span>
+exit 0</pre></div><figcaption>Terminal: imports approve 42, exit 0, Before</figcaption></figure>
+<ul class="pv-diffs"><li>− Skip hint</li><li>Δ Status line: pending → awaiting approval</li></ul>
+</div>
+<div class="pv-v" data-view="after">
+<figure class="pv-p2"><div class="pv-payload" data-src="cmd/imports/approve.go:Run"><pre class="pv-term" tabindex="0">$ imports approve 42
+<span data-d="chg">import 42: awaiting approval</span>
+<span data-d="add">approver: you (2 of 2 required)</span>
+exit 0</pre></div><figcaption>Terminal: imports approve 42, exit 0, After</figcaption></figure>
+<ul class="pv-diffs"><li>+ Approver line</li><li>Δ Status line: pending → awaiting approval</li></ul>
+</div>
+</div>

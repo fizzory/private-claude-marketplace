@@ -9,7 +9,8 @@
 #   ├── .gitignore        # commit config.json + constitution.md; ignore transient state
 #   ├── config.json       # {"test_command", "planning_intent", "constitution_path",
 #   │                     #   "continue", "continue_max_idle_blocks",
-#   │                     #   "diagram_renderer": "diagram-design|fallback" (previewing) ...}
+#   │                     #   "diagram_renderer": "diagram-design|fallback",
+#   │                     #   "diagram_profile": "<diagram-design profile>" (previewing) ...}
 #   │                     #   (pre-5.0 "mode"/"dispatch" keys and pre-7.0 "context_*"
 #   │                     #   keys are ignored if present)
 #   ├── constitution.md   # governing principles (committed; managed by /mentor:constitution)
@@ -27,7 +28,7 @@
 #   │                        #   Older sidecars read back with any missing key
 #   │                        #   jq-defaulted to []/null/"".
 #   └── reviews/          # mentor:previewing pages — <subject-slug>/review.html, _ids.md,
-#                         #   _plan.md, _parts/ (fragments) and shots/ (captured pictures)
+#                         #   _plan.md, _built.md, _parts/ (the authored parts) and shots/ (captured pictures)
 #   (Leftover pre-7.0 `.context-*` markers at the .mentor/ root are inert: nothing
 #   reads them, and they are safe to delete.)
 #   Not inside a git repo → callers use mentor_no_repo_state_dir. New installs

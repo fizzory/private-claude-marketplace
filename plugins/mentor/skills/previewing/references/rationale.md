@@ -17,8 +17,7 @@ story in one place.
 ## Why the page is adaptive
 
 A section that the plan does not touch is noise, and an empty section reads as "forgotten". So each section
-appears only when the subject changes what it shows, and the footer names every section left out ("Not
-affected by this plan: …"), which turns silence into a statement the reviewer can check.
+appears only when the subject changes what it shows, and the change strip and the footer name every layer left out ("No change: …"), which turns silence into a statement the reviewer can check.
 
 ## Why questions go to chat, one at a time
 
@@ -33,13 +32,10 @@ skill does not ship with mentor and Codex hosts do not have it.
 ## Why diagram-design is settled in the main thread
 
 diagram-design asks a brand or profile question the first time it draws in a repo. Workers cannot ask the
-user, and parallel workers that each hit the question would either stall or pick different answers. A
-read-only probe worker loads the skill (keeping its long instructions out of the main thread) and reports
-whether it would ask; the main thread asks once, and every diagram worker's brief carries the resolved profile
-and "do not re-ask".
+user, and parallel workers that each hit the question would either stall or pick different answers. Until 9.1.0 a read-only probe worker loaded the skill and reported whether it would ask. Since 9.1.0 the main thread loads the skill when the profile is unset, asks once, and saves the answer as `diagram_profile` in `.mentor/config.json`, so no later build asks; on the large path the diagrams worker's brief carries the saved profile and "do not re-ask".
 
-When the skill is missing, the install question is asked once per repo and the answer is saved as
-`diagram_renderer` in `.mentor/config.json`, so a user who declined is never asked again. The fallback is
+When the skill is missing, the fallback is saved once per repo as `diagram_renderer` in
+`.mentor/config.json`, so no later build asks about it again. The fallback is
 hand-drawn SVG that follows diagram-design's rules, so the page keeps one visual language; Mermaid is a last
 resort for a single diagram that keeps failing the layout check, because its auto-layout looks different from
 the rest of the page.
@@ -63,8 +59,7 @@ that chain with `via=` and `guard=`, and turns the plan's contradicting link int
 ## Why edge cases are separate cards
 
 Edge cases started as states inside one scenario's switcher. Reviewers comment on edge cases separately ("the
-not-ready case should block"), so each needs its own comment box, Copy block and draft key. A separate card
-with a child id (`S1a`) gives that, and the contents list shows edge cards under their parent. What stays inside a card
+not-ready case should block"), so each needs its own comment box, Copy block and draft key. A separate card with a child id (`S1a`) gives that. What stays inside a card
 are variants that keep the outcome (platform, images blocked, dark mode), because a comment on "iOS" is a
 comment on the same scenario.
 
@@ -82,6 +77,10 @@ had only traced the consumer's switch, so the gate never appeared in `via=` at a
 every value a guard switches on is grepped for its writers across all apps, and each `via=` value is its own
 card. Differences is only for text that varies under one value.
 
+Since 9.1.0 edge cards are peers of their parent on the page, with no indent and no subtitle: the id letter
+and the stub link already state the relation, and the indent cost width on every edge card (issue #24). A
+Differences line is now an item with no glyph in the cell's one glyph list, so a frame has one list to read.
+
 ## Why a label printer is a new surface
 
 The catalog's P9 row once listed "printed labels" under Used by. A verification run on a ZPL label plan then
@@ -97,21 +96,19 @@ switched hops inside a card, so a reviewer saw one hop of one scenario and had t
 sequences sat in their own section far below, away from the scenario they explained. The user asked for one
 page that scrolls instead (2026-10-11): a contents sidebar that stays in view and covers the whole page,
 scenarios and their hops stacked in order, each sequence under the scenario that starts it, and section titles
-that cannot be mistaken for a mockup's own headings.
+that cannot be mistaken for a mockup's own headings. Since 9.1.0 every sequence sits in the Sequence section instead,
+linked from its cards by a chip, so the sequence layer has one fixed place (see "Why three layers").
 
 - **Scrolling keeps the path whole.** A hop is a step of one person's path, so the steps read best one after
   another, the way the person meets them. Hiding all but one made a three-hop card look like one screen.
 - **The sidebar replaces the rail.** It links instead of switching, lists every section as well as every
   card, and marks the part on screen, so the reader always knows where they are on a long page.
-- **A sequence belongs to its scenario.** The flow diagram explains how the screens above it are connected;
-  drawn next to them, it answers "what happens between these hops" where the question comes up. The owner is
-  the scenario whose trigger starts the flow; other scenarios it covers link to it rather than repeat it.
+- **A sequence sat under its scenario until 9.1.0.** It was drawn under the scenario whose trigger starts it. Each flow is now drawn once, in the Sequence section, and the cards it covers link to it with a chip.
 - **Variants and Before/After still switch.** They redraw the same frame, so stacking them would show each
   frame two to six times; the switches sit in the card's title bar, which stays in view while the card
   scrolls. The user kept these as switches when shown the prototype.
-- **Titles in a different voice.** Section titles are serif over a heavy rule, with one sentence on what the
-  section shows, and frames sit on a dotted backdrop. Mockups use the product's own sans headings, so the
-  page's structure never blends into them.
+- **Titles in a different voice.** Section titles are serif over a heavy rule, and frames sit on a dotted backdrop. Mockups use the product's own sans headings, so the
+  page's structure never blends into them. The one-sentence ledes went in 9.1.0: the change strip says what each layer holds.
 - **Dark by default.** The user asked for it; the theme button switches to light and remembers the choice,
   and print always uses light.
 - **Phone width.** The first scrolling prototype scrolled sideways at 375 px because worker CSS set
@@ -127,7 +124,8 @@ What still switches is a card's variants, its Before/After view and its width.
 - Isolation: a script error in any fragment cannot freeze the review; the contents still link without one.
 - Verifiable: "no `<script` in hop or flow files" can be checked with grep.
 - No size penalty: shipping every variant as markup costs about what a JS renderer's data would.
-- Fallback: without `:has()` (baseline since 2023-12), every variant stacks with a caption.
+- Fallback: without `:has()` (baseline since 2023-12), every variant and view stacks under the card's one
+  `.pv-cap` title; cells carry no per-view caption.
 
 The block at the end of `assets/page.css` is this loop's output. Run it again only when the caps or axes change
 (`page-contract.md` §4), and paste its output over the block's old copy:
@@ -139,7 +137,7 @@ for n in $(seq 1 12); do printf '.pv-scn:has(.pv-ax-variant input[data-i="%s"]:c
 for v in before after; do printf '.pv-scn:has(.pv-ax-view input[data-id="%s"]:checked) .pv-v:not([data-view~="%s"]){display:none!important}\n' "$v" "$v"; done
 printf '.pv-scn:has(.pv-ax-width input[data-id="narrow"]:checked) .pv-reflow{max-width:360px!important}\n}\n'
 printf '@supports not selector(:has(*)){.pv-ax{display:none}.pv-cap{display:block}}\n'
-printf '@media print{.pv-ax,.pv-comment button{display:none}.pv-cap{display:block}}\n'
+printf '@media print{.pv-ax,.pv-comment{display:none}.pv-cap{display:block}}\n'
 }
 ```
 
@@ -172,6 +170,8 @@ the hash of the plan it was built from, so a page that slipped through (a plan e
 hand, or on a host without hooks) is caught the next time anyone previews or reviews it.
 
 ## Evidence incidents (from the three reference pages)
+
+These records and the verification rounds below are dated: each "now" is the rule on that date, not today's. Several have since been retired or moved, among them the NEW tag, numbered markers and the three note headings, `open_page` (now `scripts/open-page.sh`), the recount (now in `large-builds.md`), the research and probe workers, "Stated in the plan" and `decisions: stated`, the 375 px iframe, and `QUESTION:` lines in `_built.md` (now `## Questions` in `_ids.md`). Today's rules are in `SKILL.md` and its references; "Why three layers…" says what replaced the 9.0.0 page.
 
 - **B-1. No Before/After where the Before existed.** None of the pages could show today's behaviour, even where
   the current chat post was fully defined in code. A proposed header change was only visible against a Before.
@@ -328,8 +328,7 @@ The same pass found smaller gaps, which the user approved as one batch:
 ## Mentor v5.0.0: no worker-handling rules
 
 Mentor v5.0.0 stopped prescribing how subagents are handled: no contract block appended to worker
-prompts, no delegation-policy preflight, no waiting or recovery rules. Previewing followed: §3 now just uses
-workers when the host supports delegation and the user has not restricted it, and otherwise builds serially.
+prompts, no delegation-policy preflight, no waiting or recovery rules. Previewing followed: it just uses workers when the host supports delegation and the user has not restricted it, and otherwise builds serially (since 9.1.0 in `large-builds.md` → "Workers and waves").
 The no-timer line (V-15) went with the waiting rules; the host decides how workers are awaited. Previewing's
 own worker contract — the paths a worker may write, the `Self-check:` line, the main thread never reading
 `_trace.md` — stays, because it shapes the page, not the agents.
@@ -361,9 +360,7 @@ finding in Verification. Source: issue #11 item 1.
 compaction. After each of 23 compactions the main thread reloaded `plan.md` (62 reads, 427 KB in all)
 and `_ids.md` (44 reads, 522 KB) whole, to find the few sections the next step needed. `scripts/md-slice.sh`
 prints a heading index with sizes, then only the matching sections or decision-log rows, so a reload costs
-the index plus what the step names. Two whole reads stay allowed: pinning the ids (a re-run's or
-revision's redraft is a new pin) needs all of `_ids.md`, and writing `90-decisions.html` needs the whole
-decision log.
+the index plus what the step names. One whole read stays allowed: pinning the ids (a re-run's or revision's redraft is a new pin) needs all of `_ids.md`. Until 9.1.0 writing `90-decisions.html` also needed the whole decision log; `assemble.sh` now builds To review from `_plan.md`.
 
 **The wave cap.** Six cells workers per wave had no recorded reason. That run had eleven cells slices, so
 five waited for a second wave, about 11 minutes after the first. Twelve covers it in one wave. The cap names no
@@ -444,10 +441,68 @@ trace took longer and drew about two thirds of the cards. That is a coverage gap
 it. The trace sits on the critical path for 17–24 minutes without compacting, and how many edge cards it
 finds varies by worker. One run supports no rule, so nothing changed. Codex's own first draft (60 cards)
 is the closer baseline and gives about the same ratio. A trace that took longer would be worth splitting
-by app (one worker per app, with one author merging the ids), which the one-author rule in §1 would then
+by app (one worker per app, with one author merging the ids), which the one-trace-worker rule (`large-builds.md` → "Trace worker") would then
 have to allow.
 
 **What would change this.** At a 96 K start the compaction loop comes back, and T was never measured there.
 Rerunning B against T from a session in the project where previewing runs, with that session's
 instructions and tools loaded, settles whether reading by heading pays off once a worker is short of room.
 The lever is the host's subagent start context, which mentor cannot set.
+
+## Why three layers: UI, sequence and data, in one delta language (9.1.0, issue #24)
+
+**What broke.** Issue #24 measured a 9.0.0 page: change marks were text ("NEW · §A4" tags and circled-digit
+markers) inside the mockup, so an After frame grew from 196×67 to 562×97 px; the menu nested edge cases
+instead of reading use case → scenario; and 1.9 % of the page's text was the change itself, under 177 repeated
+caveat bullets. A later review found two of the three layers showed no change at all: the sequence and ER
+diagrams were drawn after-only, 18 and 20 screens down, and the first 1280×800 screen held no change.
+
+**The user's brief (2026-12-13):** show what changes on the UI, the sequence and the data layer; spend the
+least build and review time; no text unless it is needed; let the design carry the change.
+
+**One delta language.** `+` added, `−` removed, `Δ` changed, nothing for unchanged: diagram-design's own
+Architecture-delta vocabulary, so a page that also holds an architecture delta speaks one language. Glyph and
+shape carry the state because every other cue already means something on some layer (a dashed line is a
+sequence return, `#` and `→` are ER key prefixes, the accent is the focal rule). On a mockup the element
+carries an outline style (solid, dashed, double), which takes no space and works on void elements such as `input`, and the glyph sits in the list, the counts and the legend; on
+a diagram the glyph chip sits on the element, inside a `g[data-d]` group, so one rule counts all three layers.
+
+**Why badges, the tooltip and the toggle went.** The Rev 3 design put a numbered badge on each mark, drawn by a
+script layer that redrew on scroll and resize, a tooltip with the change note, and a toggle for the change
+notes. An outline already points at the element and the glyph list names it, so a number only pointed at a
+list; the tooltip always duplicated its visible twin; with no text over the mockup there was nothing to turn
+off. Badges also could not reach `iframe srcdoc` frames (17 of the specimen's 21 frames), where outlines work
+once the four rules are copied into the frame. Outline-only marks were measured equal with marks present and
+stripped, in headless Chrome, inline and in srcdoc frames.
+
+**Why the add-only cell, the strip and To review.** Before is the After minus its outlines when a hop only
+adds, so a second frame showed nothing. The three-row strip puts every layer's count on the first screen.
+To review shows only open questions and `review?: needed` rows (one of 24 rows needed review on the
+specimen), with the full log one click away. The strip also replaced the section ledes and the title block's rows, and the footer's provenance totals stay in `_built.md`.
+
+**Why a small path and scripts.** A cells worker measured about 15 minutes before its first frame ("Cells-worker
+cost re-measured"), and the specimen's delegated build would have started 8 agents, so under 30 frames one
+writer draws everything. Twenty-six of the specimen's 42 fragments were scaffold computed from `_ids.md`;
+`assemble.sh` writes them and `check-page.sh` runs the checks, and neither costs a reader anything. The cells
+pipeline, trace worker and resume moved to `references/large-builds.md`, read only on the large path; the
+three always-loaded files went from 93,712 B to 69,848 B.
+
+**Why static checks, not a browser, in the gate.** `outline` never takes layout space, so the failure #24 saw
+can only come from what a writer puts in a payload: change text, a wrapper, or a layout rule on a mark. Those
+are static checks. A browser check would need a watchdog and could skip on a machine without Chrome, and a
+check that may skip enforces nothing; the one box measurement lives in the plan's Goal check.
+
+**Two findings from building the first page this way.** Chrome draws outlines on SVG `<g>` elements, hence
+`svg.dd [data-d]{outline:0}`; and the inset outline covers the first glyph of an unpadded element, hence the
+3 px padding rule, carried by the element's own class so stripping marks never moves the box.
+
+## Measuring a payload box
+
+The proof that marks never move a box, used when the mark rules in `page.css` change and in a plan's Goal check.
+Load the page in headless Chrome with a private `mktemp -d` profile and set the viewport with DevTools
+`Emulation.setDeviceMetricsOverride` (a `--window-size=1280,800` window gives a 713 px viewport). For each
+`.pv-payload`, record its content box: the union of its children's rects plus its scroll size, since the
+payload is a block whose own rect keeps the column width. Strip every `data-d` attribute, measure again, and
+compare: every box must be equal. A sandboxed `srcdoc` frame cannot be read from outside, so measure its
+document in an unsandboxed scratch copy of the page.
+

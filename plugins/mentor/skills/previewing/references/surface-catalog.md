@@ -1,12 +1,11 @@
 # Surface catalog
 
 The primitives and families the scenario stage draws from. `surface-mockup-contract.md` owns every rule the
-primitives share (hops, markup, ids, CSS isolation, host chrome, images, markers, provenance, Before/After,
-Self-check); this file says only what differs per primitive and per family.
+primitives share (hops, markup, ids, CSS isolation, host chrome, images, change marks, provenance, Before/After); this file says only what differs per primitive and per family.
 
 - **Whoever traces in §1** (the trace worker, or the main thread when it traces itself): the §2 family table
   and the shape fallback, to resolve each hop's primitive.
-- **Each cells worker:** the §1 sections for its own primitives, and §3.
+- **Whoever draws** (the small path's writer, or each cells worker): the §1 sections for the primitives it draws, and §3.
 
 Facts marked "(verify)" are vendor limits or UI behaviour that change between releases. Re-check them
 against the vendor's docs before a mockup relies on them.
@@ -28,10 +27,10 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Used by | Web, mobile, desktop, browser extension, IDE extension |
 | Chrome | One of four variants. Browser: an address pill showing the real route path, no browser brand. Phone: a status strip and safe-area insets. Desktop window: the app's real window title and the menu row from its real menu template. Host-embedded: a grey schematic host (editor with a sidebar, or browser toolbar with a popup anchored to it) with the project's contributed panel exact |
 | Edge cards and variants | Edge cards swap the viewport content for an outcome off the main path: empty, error, forbidden, offline. Variants keep the outcome: long text, dark mode, a platform. The 360 px width is the card's width axis (`surface-mockup-contract.md` §8), not a variant. Loading is a frame of its hop. The chrome changes only when a frame navigates (route, title) |
-| Before/After | Same viewport and data. The content swaps, and After carries markers |
-| HTML/CSS | The viewport is a `.pv-payload` subtree of real DOM, styled by project tokens and the pinned framework build. If the layout uses **viewport media queries** (Tailwind `sm:`, `md:` and so on), a 360 px `div` will **not** reflow. Render that frame once as an `<iframe srcdoc>` with the same pinned CDN inside, and let the width toggle resize the same iframe (default or 360 px) instead of authoring a second copy. Each frame then ships one source, which keeps the page under the 1 MB warning. Escape `srcdoc` with `&` first, then `"`, then `<` as `&lt;` (the contract's §5), so the pinned script inside never appears as a literal tag in the hop file |
-| Narrow and markers | 360 px is real reflow (via the iframe when needed). Markers sit on the element in both widths |
-| Accessibility | Content stays real text. A control that advances the flow is a link to the next hop's anchor, or a `<label for>` the next variant's radio (`page-contract.md` §4), never a script; frames inside one hop have no radio of their own. Inert controls get `aria-disabled="true"`. The mockup's own contrast failures in Before are shown and flagged, not silently fixed |
+| Before/After | Same viewport and data. The content swaps, and both frames carry `data-d` marks |
+| HTML/CSS | The viewport is a `.pv-payload` subtree of real DOM, styled by project tokens and the pinned framework build. If the layout uses **viewport media queries** (Tailwind `sm:`, `md:` and so on), a 360 px `div` will **not** reflow. Render that frame once as an `<iframe srcdoc>` with the same pinned CDN inside, and let the width toggle resize the same iframe (default or 360 px) instead of authoring a second copy. Each frame then ships one source, which keeps the page under the 1 MB warning. Escape `srcdoc` as the contract's §5 says, so the pinned script inside never appears as a literal tag in the hop file |
+| Narrow and marks | 360 px is real reflow (via the iframe when needed). Marks sit on the element in both widths |
+| Accessibility | A control that advances the flow is a link to the next hop's anchor, or a `<label for>` the next variant's radio (`page-contract.md` §4), never a script; frames inside one hop have no radio of their own |
 
 ### P2 Terminal session
 
@@ -40,9 +39,9 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Used by | CLI output, interactive TUI or prompt, REPL, IDE output channel, host for Change-set |
 | Chrome | A grey bar labelled "Terminal (schematic)". A prompt line `$ <real command and flags>`. The output body. A footer badge `exit <n>`. stderr lines carry a left rule and a `stderr` tag. A mode badge reads `TTY` or `piped`, because colour and spinners differ between them |
 | Edge cards and variants | A different stream or exit code is an edge card (a usage error, auth missing). The same stream and exit code with different text stays in one card, with a Differences list. TTY against piped is a variant. TUI steps are frames at keystroke points, captioned with the keys that led there (`↓ ↓ Enter`) |
-| Before/After | Same command, old code against new code. Changed lines get a gutter marker, and lines removed in Before are marked too. A TUI follows the same keystroke path on both sides |
+| Before/After | Same command, old code against new code. Each changed or added line is one bare `<span data-d>`, and lines removed are marked in Before. A TUI follows the same keystroke path on both sides |
 | HTML/CSS | `<pre>` with `white-space: pre`, a monospace stack, and width in `ch` (80, or the tool's declared width). ANSI colours map to scoped custom properties, and only the colours the code actually emits get one. Box-drawing characters draw TUI borders |
-| Narrow and markers | **Never wrap.** Wrapping fakes the column layout. The frame scrolls horizontally, with a column ruler. If the tool reads the terminal width, "narrow" is a separate variant, not a CSS reflow. Markers sit in the left gutter |
+| Narrow and marks | **Never wrap.** Wrapping fakes the column layout. The frame scrolls horizontally, with a column ruler. If the tool reads the terminal width, "narrow" is a separate variant, not a CSS reflow. Marks are one bare span per changed line |
 | Accessibility | Caption: "Terminal: `<command>`, exit 2". The `pre` is focusable (`tabindex="0"`) so it can scroll from the keyboard. The stream tag and the tool's own ✓/✗ glyphs mean colour is never the only signal. The ANSI palette is checked for AA on the frame background in both themes |
 
 ### P3 Conversation thread
@@ -54,7 +53,7 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Edge cards and variants | Which messages exist (ephemeral "only visible to you", edited, thread reply, error reply), their content, and the nested card or tool block. An error reply is an edge card; an edit or a thread placement is a variant |
 | Before/After | Old message or card against new, in the same thread. When the bot or channel already exists, an absence in Before is meaningful |
 | HTML/CSS | `<ol class="pv-thread">` of `<li><article>`. Tool blocks are `<details>` holding a P7 Wire exchange. SMS adds a segment badge (encoding and count) |
-| Narrow and markers | Single column already. Nested cards go to 100% width, with `overflow-wrap: anywhere` for long tokens. Markers go on the changed message or block |
+| Narrow and marks | Single column already. Nested cards go to 100% width, with `overflow-wrap: anywhere` for long tokens. Marks go on the changed message or block |
 | Accessibility | Bubbles differ by position **and** by a visible sender name. Fill colours meet AA. No streaming effect |
 
 ### P4 Rich card
@@ -66,7 +65,7 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Edge cards and variants | The payload (fields, buttons, status), and interaction outcomes: updated in place, replaced, ephemeral reply, interaction failed (the platform's own error text, verify), and disabled or expired buttons. A failed or expired interaction is an edge card |
 | Before/After | Old payload against new payload. The Payload view marks added and removed keys |
 | HTML/CSS | Hand-authored. **One DOM block per payload element**, each with `data-el="<element type>"`. An element the platform doesn't support is drawn as a dashed box labelled with its type. Hero and header images use the image placeholder. The exact JSON goes in a `<pre>`, with secrets redacted and keys kept |
-| Narrow and markers | Columns stack only where the platform stacks them (verify per platform). A carousel scrolls horizontally. Markers go per element |
+| Narrow and marks | Columns stack only where the platform stacks them (verify per platform). A carousel scrolls horizontally. Marks go per element |
 | Accessibility | The card is an `<article>` whose heading is the card title. Status is in text (from the payload), not colour alone |
 
 ### P5 Mail message
@@ -78,7 +77,7 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Edge cards and variants | A missing variable and an unsubscribed recipient (not sent) are edge cards. Very long values, images blocked and dark mode (labelled approximate) are variants (`long`, `images-blocked`, `dark`), and so are footer variants |
 | Before/After | Old template against new, with the same sample data |
 | HTML/CSS | The body is the **real template** filled with fixture values, inside `<iframe sandbox srcdoc>` (no `allow-scripts`, like real mail clients) at the template's own width. Escape `&` first, then `"`. Remote images use the alt placeholder, which is exactly the images-blocked rendering. A long template may become an excerpt, made as `surface-mockup-contract.md` §8 → **Whole screens from the real components** says |
-| Narrow and markers | The iframe is set to 360 px, so the template's own media queries fire. Markers sit on the envelope fields, plus a callout list for body changes |
+| Narrow and marks | The iframe is set to 360 px, so the template's own media queries fire. Marks sit on the envelope fields and on the changed body elements |
 | Accessibility | The iframe has `title="Email body: <template>"`. Each view is a `<details>` whose `<summary>` names it. The preheader is real text |
 
 ### P6 Notification
@@ -90,8 +89,8 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Edge cards and variants | Edge cards: app in the foreground (no banner), permission denied (render "Not shown: permission denied"). Variants: collapsed or expanded, grouped, long body truncated, platform. An action tap leads to the next hop |
 | Before/After | Old copy, trigger and type against new, in the same frame |
 | HTML/CSS | Scoped `div`s, with `-webkit-line-clamp` set to the line counts in the limits table (verify). No slide-in animation |
-| Narrow and markers | The lock-screen frame is about 360 px wide already. A desktop toast keeps its fixed width. Markers go on the title, body or action |
-| Accessibility | Static readable text, not a live region. "Rules and edges" notes the role the real toast uses (`status` or `alert`) when the code sets one |
+| Narrow and marks | The lock-screen frame is about 360 px wide already. A desktop toast keeps its fixed width. Marks go on the title, body or action |
+| Accessibility | Static readable text, not a live region. A glyph-list line with no glyph names the role the real toast uses (`Role: status` or `alert`) when the code sets one; a role the plan leaves open is a question in To review |
 
 ### P7 Wire exchange (`call` and `delivery` modes)
 
@@ -100,9 +99,9 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Used by | REST, gRPC and grpc-gateway, GraphQL, JSON-RPC (including MCP tool calls), webhooks, queue messages, CloudEvents |
 | Chrome | **call:** a request pane (method and path, or `pkg.Service/Method`, the relevant headers and metadata with credentials redacted, the body) and a response pane (a status pill reading HTTP code and reason, or gRPC name and number, the body, relevant headers such as `Retry-After`). **delivery:** an envelope table (CloudEvents attributes, or broker exchange, routing key, subject and headers), the data body, and an attempt timeline (attempt, result, next retry from the configured policy, then the DLQ). A signature or MAC header shows its name, algorithm and signed-string recipe verbatim, with its value redacted |
 | Edge cards and variants | Edge cards: a different caller (role or permission), input or status, with its error body. For delivery: consumer failure, retries exhausted, DLQ, duplicate, out of order |
-| Before/After | Old contract against new for the same call. Added fields get a marker, removed fields are struck through, renamed fields are marked, and status changes are marked. A new endpoint's Before reads "not there before" |
+| Before/After | Old contract against new for the same call. Added fields are marked in After, removed fields in Before, renamed fields in both, and status changes are marked. A new endpoint's Before reads "not there before" |
 | HTML/CSS | Two `<section>`s in a CSS grid. JSON goes in a `<pre>`, coloured with key, string and number spans using scoped tokens. The status pill is both coloured and worded |
-| Narrow and markers | The panes stack (request above response). Each `pre` scrolls horizontally. Markers go per field |
+| Narrow and marks | The panes stack (request above response). Each `pre` scrolls horizontally. Marks go per field |
 | Accessibility | Each pane has a "Request" or "Response" heading. Redactions are `••••` with sr-text "redacted". Each `pre` is focusable |
 
 ### P8 Spoken dialog
@@ -112,9 +111,9 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Used by | IVR, voice bots, voice-assistant skills, phone call flows |
 | Chrome | A turn list labelled Caller and System. A header shows the entry number or skill name, plus the language and voice name from config. System turns show the prompt text verbatim, with SSML rendered as chips (`⟨pause 500 ms⟩`). Caller turns show a labelled sample utterance or DTMF keycaps. Separators mark `no-input 5 s`, `no-match`, `barge-in`, `transfer → <queue>` and `hang-up`. The note "Audio not reproduced" is always shown |
 | Edge cards and variants | Each branch off the happy path is an edge card: no-input reprompt, no-match, max retries leading to transfer or disconnect, after-hours, auth failure |
-| Before/After | Old prompts and branches against new, on the same path. Markers go on changed turns |
+| Before/After | Old prompts and branches against new, on the same path. Marks go on changed turns |
 | HTML/CSS | An `<ol>` of turns, with chips and keycaps as inline spans. No audio playback |
-| Narrow and markers | Single column already. Markers sit per turn |
+| Narrow and marks | Single column already. Marks sit per turn |
 | Accessibility | Text-first already. Chips carry sr-text ("pause, 500 milliseconds"), and keycaps read "presses 1" |
 
 ### P9 Document page
@@ -126,8 +125,8 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Edge cards and variants | Edge cards: empty dataset (headers only), too large (async link). Variants: one row, many rows (page 2 repeats the header), very long cell, font fallback for Thai or CJK, formula-injection escaping |
 | Before/After | Old template or column set against new, with the same sample rows. Added columns are marked |
 | HTML/CSS | Sheets use `aspect-ratio` and proportional padding. Tables are real `<table>`s. Raw goes in a `<pre>`. Many pages show as a strip of the first and last page. A long template may become an excerpt, made as `surface-mockup-contract.md` §8 → **Whole screens from the real components** says |
-| Narrow and markers | **PDFs don't reflow**, so at 360 px the sheet scales down. Grids scroll horizontally. Markers go on the changed column, field or region |
-| Accessibility | Real text with `<th scope="col">`. "Rules and edges" says whether the real PDF is tagged (from the generator config) |
+| Narrow and marks | **PDFs don't reflow**, so at 360 px the sheet scales down. Grids scroll horizontally. Marks go on the changed column, field or region |
+| Accessibility | Real text with `<th scope="col">`. A glyph-list line with no glyph says whether the real PDF is tagged (from the generator config); when the plan leaves that open, it is a question in To review |
 
 ### P10 Data tile
 
@@ -138,7 +137,7 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Edge cards and variants | Edge cards: no data, query error (the real error text). Variants: gap, threshold breached (the configured colour), too many series, loading |
 | Before/After | **The same dataset on both sides.** Only the config changes (query, unit, thresholds, type), so the visual difference comes from the change alone |
 | HTML/CSS | Inline SVG with precomputed paths. No chart library from a CDN: for mockups the CDN allowance covers only the project's CSS framework and icon set (Mermaid is a diagram-section fallback, never a mockup renderer) |
-| Narrow and markers | `viewBox` scaling. The legend wraps below and stat tiles stack. Markers go on the changed threshold, unit or series |
+| Narrow and marks | `viewBox` scaling. The legend wraps below and stat tiles stack. Marks go on the changed threshold, unit or series |
 | Accessibility | `role="img"` with a prefixed `<title>` and `<desc>` describing what is plotted, never a conclusion. A `<details>` data table. Series differ by dash pattern or a direct label, not colour alone. Lines and glyphs meet 3:1 |
 
 ### P11 Change-set
@@ -148,9 +147,9 @@ inside a P2 session or a P3 thread. A P6 notification whose tap opens a screen l
 | Used by | terraform, terragrunt and pulumi plans, CloudFormation change sets, kubectl, helm and argocd diffs, migration previews, RBAC-grant and config diffs |
 | Chrome | One group per resource. A header shows **the tool's own action symbol** and the address. Terraform's full set is `+` create, `~` update in place, `-` destroy, `-/+` destroy then create, `+/-` create before destroy, and `<=` data source read. `kubectl diff` and helm-diff print unified diffs instead, so render those as they are. Attribute lines read `old → new`. The summary line uses the tool's own wording. A provenance badge reads **"Captured output: `<file>`"** or **"Expected, not run"** |
 | Edge cards and variants | Edge cards: apply error (only if captured), a destroy the plan does not expect. Drift, replacement, no-op and a targeted subset print different lines for the same run: one card, with a Differences list |
-| Before/After | The diff already is the before and after, so its cells carry `view=diff` and show the same diff in both views of the scenario's toggle. When the plan changes the tool that prints the diff, the old and new output render in P2 instead |
+| Before/After | The diff already is the before and after, so its one cell is `data-view="before after diff"` (`surface-mockup-contract.md` §5) and shows the same diff in both views of the scenario's switch. When the plan changes the tool that prints the diff, the old and new output render in P2 instead |
 | HTML/CSS | One `<details open>` per resource holding a `<pre>`. Symbols sit in a fixed gutter. Sensitive values read as the tool prints them |
-| Narrow and markers | Horizontal scroll per block. Markers go per resource or attribute |
+| Narrow and marks | Horizontal scroll per block. Marks go per resource or attribute |
 | Accessibility | Symbols carry sr-text ("will be replaced"). Destroy and replace also get a text badge. The figcaption repeats the summary first, while the output keeps the tool's own order |
 
 ## 2. Surface family catalog
@@ -181,7 +180,7 @@ the code emits decides (a Google Chat post with no `cardsV2` is P3, not P4).
 | Voice or IVR (`voice`) | Phone menus, voice bots, voice-assistant skills | P8 | "IVR", "press 1", "call flow", "TTS", "Alexa"; twilio TwiML (`Say`, `Gather`), Amazon Connect flow JSON, ask-sdk, Dialogflow, Lex; `*.ssml`, VoiceXML | Prompt text and SSML in code or an exported flow, the interaction model (intents, utterances, slots), the DTMF menu map, timeouts and retry counts | No-input, no-match, max retries leading to transfer, barge-in, after-hours, invalid DTMF, misrecognition (sample) | Old prompts and branches against new, on the same path |
 | Generated document or report (`document`) | PDF reports, invoices, certificates, CSV or XLSX exports, DOCX | P9 | "export", "download CSV", "PDF", "invoice", "report"; puppeteer or playwright PDF, wkhtmltopdf, weasyprint, reportlab, pdfmake, jspdf, exceljs, openpyxl, xlsx, docx templating | The template, the column list and header strings, page-size and margin config, the file-name pattern, encoding, BOM and delimiter settings | Empty, one row, page break, long cell, Thai or CJK font fallback, async large export, formula injection | Old template or columns against new, with the same rows |
 | Dashboard or chart (`dashboard`) | Ops dashboards, in-app analytics, KPI tiles, alert panels | P10 | "dashboard", "chart", "panel", "metric", "KPI"; Grafana JSON (`panels`), Superset or Metabase exports, LookML, Datadog or CloudWatch dashboard JSON; recharts, chart.js, echarts, d3, visx | Panel definitions (title, query, unit, thresholds, legend, colours), metric names, chart props, fixture data | No data, query error, gap, threshold breached, too many series, timezone | Old panel config against new, with the same illustrative data |
-| Infra or config plan output (`infra`) | terraform or terragrunt plan, pulumi preview, CloudFormation change set, k8s, helm or argocd diff, migrations | P11 (in P2 when a CLI prints it) | "terraform", "plan", "apply", "helm", "manifest", "migration"; `*.tf`, `terragrunt.hcl`, `Pulumi.yaml`, `Chart.yaml`, `kustomization.yaml`, `migrations/*.sql` | The IaC or manifest diff named by the plan. A plan output file the user supplies. Provider docs for which attributes force replacement (verify each one) | Replace instead of in-place, destroy present, drift, no-op, apply failure, cascade to dependents | The diff is the before and after (`view=diff`), shown in both views |
+| Infra or config plan output (`infra`) | terraform or terragrunt plan, pulumi preview, CloudFormation change set, k8s, helm or argocd diff, migrations | P11 (in P2 when a CLI prints it) | "terraform", "plan", "apply", "helm", "manifest", "migration"; `*.tf`, `terragrunt.hcl`, `Pulumi.yaml`, `Chart.yaml`, `kustomization.yaml`, `migrations/*.sql` | The IaC or manifest diff named by the plan. A plan output file the user supplies. Provider docs for which attributes force replacement (verify each one) | Replace instead of in-place, destroy present, drift, no-op, apply failure, cascade to dependents | The diff is the before and after, one `data-view="before after diff"` cell shown in both views |
 | Code-host review surface (`code-host`) | MR or PR comment, review thread, check run, commit status, CI job log | P3 thread nesting P11 or P2; a check run or job log is P2 | "MR comment", "PR comment", "post the plan"; `.gitlab-ci.yml`, `.github/workflows/*`, `atlantis.yaml`, `.tfcmt.yaml`; API calls to `notes`, `comments`, `check-runs`, `statuses` | The repo's comment template or posting script; a tool's default template is outside the repo, so its body is "not traced" unless the user pastes one | Edited in place against a new comment, collapsed `<details>`, body over the host limit (verify), job failed before posting, token missing | Old comment body against new, for the same diff |
 | **Unknown surface (fallback)** | Kiosk, TV, wearable, label printer, hardware display, AR, a log line read by people | Pick by shape. Text stream: P2. Turn-taking: P3. Structured bytes: P7. Paged or printed: P9. A screen: P1 with a schematic host | Nothing matched, or two families tied | Whatever the person actually receives, read from the code that produces it. If nothing exists yet, a **"Spec card"** that renders the plan's own words, labelled "No artifact yet: from plan §X" | Derived from the producing code's error branches. Without code, only the outcomes the plan lists | Read at `base:` when the producing code exists there; otherwise Before reads "not there before" |
 
@@ -194,7 +193,7 @@ the code emits decides (a Google Chat post with no `cardsV2` is P3, not P4).
 | numbers over time · desired against actual state · pixels the project draws | P10 · P11 · P1 in a schematic host |
 | none of these (haptic, light, motion), or nothing built yet | **Spec card**: the plan's words, each line cited `§X`, labelled "No artifact yet" or "Not drawable" |
 
-**A surface no row matches** is settled before any cells or section worker (the tracer gathers the facts, the
+**A surface no row matches** is settled before any cells or diagrams worker (the tracer gathers the facts, the
 main thread asks), with the five questions and
 the one-question limit in `surface-mockup-contract.md` "2. Resolution"; the answers go in that surface's
 SURFACE BRIEF in `_ids.md`.
@@ -221,17 +220,15 @@ SURFACE BRIEF in `_ids.md`.
 
 ## 3. Faithfulness rules
 
-The rules every primitive shares (the `Sources:` line, sample and illustrative values, gap marks, limits,
-schematic host chrome) are in `surface-mockup-contract.md` "6. Provenance" and "8. Faithfulness, format and
-accessibility". This section adds the source ranking and, per primitive, what must be exact and the lie to
-prevent.
+The rules every primitive shares are in `surface-mockup-contract.md` §6 and §8. This section adds the source
+ranking and, per primitive, what must be exact and the lie to prevent.
 
 **Source authority, highest first:** (1) golden or snapshot tests and captured real output; (2) the code
 that builds the output; (3) schema, proto or manifest; (4) docs; (5) the plan's prose (After only).
 
 | Primitive | Must be exact | May be abstracted | Most common lie | Prevention |
 |---|---|---|---|---|
-| P1 Screen frame | Route path, component structure, copy and i18n strings, tokens (colour, type, spacing, radius), icons from the project's set, field order, RBAC-gated visibility | Host chrome, device status bar, data values (from fixtures) | **The designer's version:** the After drawn with spacing, components or icons the project doesn't have | Build only from existing components and tokens. A new element cites the plan section that specifies it. An unspecified one is a dashed `data-gap="unspecified"` box (`surface-mockup-contract.md` "6. Provenance") |
+| P1 Screen frame | Route path, component structure, copy and i18n strings, tokens (colour, type, spacing, radius), icons from the project's set, field order, RBAC-gated visibility | Host chrome, device status bar, data values (from fixtures) | **The designer's version:** the After drawn with spacing, components or icons the project doesn't have | Build only from existing components and tokens. A new element cites the plan section that specifies it. An unspecified one is a dashed `data-gap="unspecified"` box (`surface-mockup-contract.md` §6) |
 | P2 Terminal session | Command, subcommand and flag names, help text, every output line, column headers and alignment, colour usage, stream, exit code, prompt wording | Shell prompt and cwd, hostnames, timestamps, durations (labelled) | **Pretty output:** tables, colour, emoji and a success tone the code never prints, or exit 0 on an error path | Copy from golden files, else assemble line by line from the print calls. Show the exit code and stream on every frame |
 | P3 Conversation thread | Bot display name, system-sent text, ephemeral or visible, thread placement, message order | Other people's messages (labelled sample), avatars, timestamps, channel chatter | **Invented context:** human replies or assistant prose that make the flow look smoother than it is | Only system-produced messages are exact. Human turns are "sample input". Assistant prose is "illustrative" and kept to about one line |
 | P4 Rich card | Element types and order, field names, text, button labels and action ids, style hints, fallback or alt text, behaviour after a click | Vendor styling (neutral), images (placeholder), per-client pixel layout | **An impossible card:** elements the platform rejects or that exceed limits, such as too many buttons in a row or a Flex-only component in an Adaptive Card | 1:1 `data-el` mirroring, the exact Payload view, and counts and lengths checked against the limits table |

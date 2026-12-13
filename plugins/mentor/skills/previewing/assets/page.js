@@ -1,4 +1,4 @@
-/* mentor previewing assets/page.js: inlined into review.html at assembly, where 99-foot.html has its include line (page-contract.md sections 1 and 7). Edit it here, never in a page. */
+/* mentor previewing assets/page.js: inlined into review.html by scripts/assemble.sh (page-contract.md section 1). Edit it here, never in a page. */
 (function(){try{
 var slug=(document.querySelector('meta[name="mentor-subject"]')||{}).content||'';
 var ls=null;try{ls=window.localStorage;ls.getItem('mentor-preview:probe');}catch(e){ls=null;}
@@ -16,7 +16,7 @@ function copy(text,box){function fb(){var f=box&&box.querySelector('.pv-fallback
  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){say('Copied.');},fb);}else{fb();}}catch(e){fb();}}
 Array.prototype.forEach.call(document.querySelectorAll('.pv-scn'),function(s){
  var ta=s.querySelector('.pv-ta'),b=s.querySelector('.pv-copy');
- if(ta&&ls){try{var d=ls.getItem(ta.dataset.key);if(d)ta.value=d;}catch(e){}
+ if(ta&&ls){try{var d=ls.getItem(ta.dataset.key);if(d){ta.value=d;var dt=ta.closest&&ta.closest('details');if(dt)dt.open=true;}}catch(e){}
   ta.addEventListener('input',function(){try{ls.setItem(ta.dataset.key,ta.value);}catch(e){}});}
  if(b){b.hidden=false;b.addEventListener('click',function(){copy(block(s).text,s);});}});
 var all=document.querySelector('.pv-copy-all');

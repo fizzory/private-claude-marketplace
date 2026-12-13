@@ -57,7 +57,9 @@ wrong. `plan-state.sh begin-run <slug>` shares the existing run-marker writer wi
 approval; `retro-pr-body-check.sh` is a read-only CLI for PR-body structure and
 redaction, not a hook or run sequencer; previewing's `scripts/md-slice.sh` is a read-only CLI
 that prints a Markdown file's heading index, sections or numbered table rows, not a hook or run
-sequencer. (The v1.0.0 slim-down regrew 32 → 79 files in five weeks; this paragraph and
+sequencer; previewing's `scripts/assemble.sh`, `check-page.sh` and `open-page.sh` (with their shared
+`pagekit.py`) build, check and open a review page under `.mentor/reviews/`, read no run state and are not
+hooks or run sequencers. (The v1.0.0 slim-down regrew 32 → 79 files in five weeks; this paragraph and
 `hooks/tests/test-hook-roster.sh` exist so it doesn't again.)
 
 ## Quick start
@@ -136,7 +138,7 @@ another host, invoke the matching skill or describe the same intent naturally.
 |---|---|
 | `/mentor:plan <task>` | The gated plan flow (above). |
 | `/mentor:retro [session]` | **Retrospective of a finished session** — rebuilds the session from disk (even across compactions, Claude/Codex subagents and agt workers), runs the `retrospective` skill: three reviewers and a synthesizer, accepted skill changes, one PR/MR per repository without plan approval, one independent grade, and a short report of lessons, changes and what needs you. Resumes its own saved retro; refuses another active/paused run or a live own/legacy gate, leaving that gate untouched. Missing `jq` stops entry. Changes without available delivery stay local and are reported; only a human merges. Offered after a completed run, never auto-started. `--claude-config` / `--codex-home` / `--agt-home` select transcript roots. |
-| `/mentor:preview [subject]` | **One scenario-based review page for a plan or any subject** — a repo subsystem, a doc, a mentor plan, or the thing under discussion; no plan file or planning session required. Draws only what the subject changes: a mockup of every surface each scenario reaches (each edge case its own card, Before/After per scenario), each sequence under the scenario that starts it, the C4 levels that move, the changed data and contracts, and the decisions; every card has a comment box with Copy, and open questions come back to chat one at a time. Writes `.mentor/reviews/<subject-slug>/review.html` (gitignored), opens it, and offers to publish it on Claude. `planning` Step 5 delegates here for an in-planning page. |
+| `/mentor:preview [subject]` | **One scenario-based review page for a plan or any subject** — a repo subsystem, a doc, a mentor plan, or the thing under discussion; no plan file or planning session required. Shows what changes on three layers: a change strip on the first screen; the UI, with a mark on every changed element of every surface each scenario reaches (cards grouped by use case, each edge case its own card); one merged delta diagram per changed flow (plus an architecture delta when topology moves); a merged delta of the data; and To review, the open questions and the decisions marked for review; every card has a comment box with Copy, and open questions come back to chat one at a time. Writes `.mentor/reviews/<subject-slug>/review.html` (gitignored), opens it, and offers to publish it on Claude. `planning` Step 5 delegates here for an in-planning page. |
 | `/mentor:ship` | Finish the current branch: clean-check → `/simplify` → tests → push + auto-open PR/MR (or push to upstream). Standalone it asks; inside a plan run (the software playbook's deliver mode) it follows the plan's Definition of done and puts the Done review in the PR body. Never force-pushes. |
 | `/mentor:merge [PR#]` | The tail `/mentor:ship` leaves off: one bounded `gh pr checks --watch`, then one triage — no runner started the job (spends no rerun; you choose spaced **Keep rerunning** within a window you set, **Merge anyway**, or **Leave open**) / flake (one rerun max) / regression (stop and report) / already broken on the base branch (don't spend the rerun; you choose **Merge anyway** or **Leave open**, and any leftover work is named in the report) — then an independent verifier grades the PR, and it merges only on your explicit choice (or under a constitution that grants merge; **Auto-merge on green** is offered only when the repository allows auto-merge), then walks the runbook's after-merge steps, pausing on always-pause lines, and inside a plan run has a fresh verifier grade that walk. GitHub-only. |
 | `/mentor:grill [topic]` | One-question-at-a-time interview that sharpens a design's open decisions before you approve — also the route for a plan-quality review before approval. Asks only product calls; evidence- and constitution-settleable questions are settled without asking. Conversation only, pre-approval only. |
@@ -245,7 +247,7 @@ Since v3.0.0 that binds automated contributors in a stronger form as well: **new
 land as skill prose or `references/rationale.md` — never as new hooks, new scripts, new
 state tokens, or new `plan-state.sh` subcommands.** (v6.0.0's Stop hook/run marker,
 v6.3.0's plan-file pointers/hash commands, and v6.5.0's `plan-state.sh begin-run`
-subcommand and `retro-pr-body-check.sh` CLI, previewing's read-only `md-slice.sh`, and v8.0.0's run-ownership and wait helpers are sanctioned exceptions, added by
+subcommand and `retro-pr-body-check.sh` CLI, previewing's read-only `md-slice.sh`, v9.1.0's previewing page scripts, and v8.0.0's run-ownership and wait helpers are sanctioned exceptions, added by
 human-approved plans that amended the charter first — the route any future machinery
 takes too.) A new domain's know-how lands as a new
 indexed reference under `skills/planning/references/playbooks/`, never as domain text
@@ -452,7 +454,8 @@ the independent planning-intent disable switches described below.
 | `MENTOR_PLANNING_INTENT=off` | `"planning_intent": "off"` | on | Disable the planning-intent advisory when the env var is `off`, `0`, `false`, or `no`, or the config key is the literal string `"off"`. Either disables it; neither can force it on. |
 | — | `"test_command"` | auto-detect | `/mentor:ship` Step 4's test command — set it where auto-detect guesses wrong (monorepos). No env-var twin. |
 | — | `"constitution_path"` | unset (`.mentor/constitution.md`) | Repo-relative path to a governing doc kept outside `.mentor/` (e.g. `docs/constitution.md`). Written by `/mentor:constitution`'s adopt-by-reference branch; `/mentor:plan` reads the constitution from here. No env-var twin. |
-| — | `"diagram_renderer"` | unset (fallback) | `/mentor:preview`'s diagram renderer: `diagram-design` (you installed it) or `fallback` (hand-drawn SVG). Unset means the fallback is used and a decision-log row names how to install diagram-design; never asked. No env-var twin. |
+| — | `"diagram_renderer"` | unset (fallback) | `/mentor:preview`'s diagram renderer: `diagram-design` (you installed it) or `fallback` (hand-drawn SVG). Unset means previewing tries diagram-design once and saves the result: `diagram-design` when it loads, otherwise `fallback` with a decision-log row naming how to install it. No env-var twin. |
+| — | `"diagram_profile"` | unset | `/mentor:preview`'s saved diagram-design profile, so a build asks the profile question at most once per repo. Written by previewing; never asked again once set. No env-var twin. |
 | `MENTOR_CONTINUE=off` | `"continue": "off"` | on | Disable the `plan-continue.sh` Stop hook — an approved run then ends whenever the model stops. |
 | `MENTOR_CONTINUE_MAX_IDLE` | `"continue_max_idle_blocks"` | `1` | Deprecated count. Zero disables stall blocks. Any positive count permits one block per unchanged plan and effective verdicts. |
 
@@ -583,10 +586,13 @@ first.
 
 **Optional review page (`/mentor:preview`):** when you explicitly ask for a
 page, the `previewing` skill builds **one** page per subject at
-`.mentor/reviews/<subject-slug>/review.html`, drawing only what the subject
-changes: scenarios with a mockup of every surface they reach (each edge case
-its own card, each sequence under the scenario that starts it), the C4 levels
-that move, the changed data and contracts, and the decisions, with a comment box and Copy on every card. Open questions are
+`.mentor/reviews/<subject-slug>/review.html` that shows what changes on three
+layers: a change strip (UI · Sequence · Data, with counts) on the first screen;
+mockups of every surface a scenario reaches, with one outline on each changed
+element and a glyph list under each frame (`+` added, `−` removed, `Δ` changed);
+one merged delta diagram per changed flow and per data model; and To review,
+with a comment box and Copy on every card. A small subject is drawn by one writer,
+and scripts write the page's scaffold and check it (they need `python3`). Open questions are
 asked in chat one at a time, and for a mentor plan each answer becomes a
 decision row. The subject stays the source of truth: when a plan with a page
 changes, its page is regenerated in the same turn, and the page carries the
@@ -609,6 +615,31 @@ Knobs — set under `env` in `~/.claude/settings.json` (a shell `export` won't r
 | `MENTOR_PLAN_OPENER` | `auto` (default) · `vscode` · `chrome` · `system` |
 | `MENTOR_PLAN_VSCODE_BIN` | Force the VSCode CLI binary (default: auto-detect `code` / `cursor` / `windsurf` / …) |
 | `MENTOR_PLAN_OPEN=off` | Disable auto-open entirely |
+
+## Changes in v9.1.0
+
+Compatibility decision: **non-breaking minor: previewing shows what changes on three layers; ids, comment
+drafts, Copy blocks and the plan format are unchanged.** A page built by 9.0.0 is rebuilt whole on its next
+run, with its ids kept (closes #24).
+
+- **One delta language.** `+` added, `−` removed, `Δ` changed, on every layer. A changed element in a mockup
+  carries one `data-d` attribute, drawn as an outline (solid, dashed, double) that never moves the box, inside
+  `iframe srcdoc` frames too. The "NEW · §" tags and numbered markers are gone, and one glyph list under each
+  frame names every mark. A hop that only adds draws one frame.
+- **Sequence and data show their delta.** One merged delta diagram per changed flow and per data model, with
+  removed items ghosted, changed labels `old → new` and unchanged runs elided; an architecture delta only when
+  topology moves.
+- **A page that reads at a glance.** A three-row change strip opens the page; cards are grouped by use case;
+  notes, caveats, ledes and the title block are gone; To review shows only open questions and decisions marked
+  `review?: needed`, with the full log closed; comment boxes fold to one line.
+- **Builds read and run less.** Under 30 frames one writer draws everything. New `scripts/assemble.sh` writes
+  the scaffold from `_ids.md`, `scripts/check-page.sh` runs the page checks, `scripts/open-page.sh` opens it.
+  The cells pipeline moved to `references/large-builds.md`. The always-loaded skill text went from 93,712 B to
+  69,848 B, and `_built.md` records each build's start and end. The diagram profile is saved in
+  `.mentor/config.json` (`diagram_profile`).
+- **Tested.** `tests/test-previewing-page.sh` builds a fixture page with the real assets and proves the checks
+  catch change text in a mockup, a wrapper mark, a layout rule on a mark and an unmarked After frame. No
+  browser is needed.
 
 ## Changes in v9.0.0
 

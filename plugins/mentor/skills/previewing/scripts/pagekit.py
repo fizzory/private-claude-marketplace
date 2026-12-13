@@ -635,6 +635,9 @@ def visible_lines(root):
 
 def check(target):
     page = os.path.join(target, 'review.html') if os.path.isdir(target) else target
+    if not os.path.isfile(page):
+        print(f'check-page.sh: no page to check: {page}', file=sys.stderr)
+        return 2
     rd = os.path.dirname(os.path.abspath(page))
     raw = open(page, encoding='utf-8', errors='replace').read()
     out = []
@@ -655,7 +658,7 @@ def check(target):
     dead = [h for h in hrefs if h not in idset]
     res(not dead, f'page links resolve ({len(hrefs)})', 'links with no target: ' + ' '.join(dead))
     n_assets = len(re.findall(r'/\* mentor previewing assets/page\.(?:css|js):', raw))
-    res(n_assets == 2, 'assets inlined', f'assets: {n_assets} of 2 inlined')
+    res(n_assets == 2 and '{{include ' not in raw, 'assets inlined', f'assets: {n_assets} of 2 inlined')
 
     def mermaid_fig(n):
         f = closest(n.parent, lambda p: 'pv-dd' in p.cls())

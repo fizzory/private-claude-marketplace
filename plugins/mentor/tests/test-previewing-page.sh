@@ -26,6 +26,9 @@ if bash "$assemble" "$t/good" > "$t/assemble.out" 2>&1; then ok "assemble.sh bui
 page="$t/good/review.html"
 if bash "$check" "$t/good" > "$t/check.out" 2>&1; then ok "check-page.sh passes the fixture page"; else bad "check-page.sh passes the fixture page"; cat "$t/check.out"; fi
 bash "$check" "$page" > /dev/null 2>&1 && ok "check-page.sh takes a page path too" || bad "check-page.sh takes a page path too"
+mkdir -p "$t/nopage"; rc=0; bash "$check" "$t/nopage" > "$t/nopage.out" 2>&1 || rc=$?
+if [ "$rc" -eq 2 ] && [ "$(wc -l < "$t/nopage.out" | tr -d ' ')" -eq 1 ] && ! grep -q Traceback "$t/nopage.out"; then ok "check-page.sh on a dir with no review.html prints one line and exits 2"
+else bad "check-page.sh on a dir with no review.html prints one line and exits 2 (exit $rc): $(head -3 "$t/nopage.out")"; fi
 lacks "no BAD line on the fixture" '^BAD' "$t/check.out"
 lacks "assemble.sh leaves end: to open-page.sh" '^end: ' "$t/good/_built.md"
 MENTOR_PLAN_OPEN=off bash "$skill/scripts/open-page.sh" "$t/good/review.html" > "$t/open.out" 2>&1
@@ -147,6 +150,9 @@ plant 'diagram mark on a line instead of its g' 'BAD  diagram mark on a non-g el
 fresh p; bash "$assemble" "$t/p" > /dev/null 2>&1 || true
 sed -i.bak 's|<td class="n">+4 −2 Δ3</td>|<td class="n">+5 −2 Δ3</td>|' "$t/p/review.html"
 plant 'UI strip count that differs from the marks' 'BAD  strip counts' asis
+
+fresh p; printf '{{include ../assets/page.css}}\n' >> "$t/p/$scn/001-style-screen-w1.html"
+plant 'leftover {{include line' 'BAD  assets: 2 of 2 inlined'
 
 fresh p; sed -i.bak 's|>Approve</button>|>Approve</button><span data-verbatim>NEW · §A4</span>|' "$t/p/$scn/s01-h1.html"
 bash "$assemble" "$t/p" > /dev/null 2>&1 || true

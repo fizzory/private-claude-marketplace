@@ -3,7 +3,6 @@
 
     pagekit.py assemble REVIEW_DIR [--plan PLAN.md]   write REVIEW_DIR/review.html
     pagekit.py check PAGE_OR_DIR                      print OK/BAD lines, exit 1 on any BAD
-    pagekit.py counts PAGE_OR_DIR                     print the per-layer mark counts
 
 assemble reads REVIEW_DIR/_ids.md, the plan copy REVIEW_DIR/_plan.md (or --plan) and the authored
 parts under REVIEW_DIR/_parts/, and writes every scaffold part itself: head, sidebar, change strip,
@@ -11,13 +10,13 @@ title line, use-case headings, card shells, To review, footer. The rules it foll
 references/page-contract.md; the counting rule is page-contract §2.
 """
 import datetime, hashlib, html, os, re, sys
-sys.dont_write_bytecode = True
 from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(os.path.dirname(HERE), 'assets')
 G = {'add': '+', 'del': '−', 'chg': 'Δ'}
-STATES = ('add', 'del', 'chg')
+STATES = tuple(G)
+LAYERS = (('ui', 'UI', 'sec-ui'), ('seq', 'Sequence', 'sec-seq'), ('data', 'Data', 'sec-data'))  # key, strip label, section id
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 
 
@@ -28,11 +27,15 @@ class Node:
     def __init__(self, tag, attrs, parent):
         self.tag, self.attrs, self.kids, self.parent, self.sub = tag, attrs, [], parent, None
 
-    def cls(self):
-        return set(self.attrs.get('class', '').split())
-
     def tokens(self, a):
         return set(self.attrs.get(a, '').split())
+
+    def cls(self):
+        return self.tokens('class')
+
+    def els(self):
+        """Element children, text nodes left out."""
+        return [k for k in self.kids if not isinstance(k, str)]
 
 
 class TreeBuilder(HTMLParser):
@@ -77,9 +80,7 @@ def parse(text):
 
 def walk(n, into_sub=False, skip=None):
     """Element nodes under n in document order; into_sub follows srcdoc frames; skip(node) prunes."""
-    for k in n.kids:
-        if isinstance(k, str):
-            continue
+    for k in n.els():
         if skip and skip(k):
             continue
         yield k
@@ -98,6 +99,11 @@ def text_of(n, skip=None):
     return ''.join(out)
 
 
+def norm(n, skip=None):
+    """text_of(n) with each run of whitespace made one space."""
+    return ' '.join(text_of(n, skip).split())
+
+
 def by_id(root, i):
     for n in walk(root):
         if n.attrs.get('id') == i:
@@ -105,13 +111,15 @@ def by_id(root, i):
     return None
 
 
+def closest(n, pred):
+    """n itself or its nearest ancestor for which pred holds, else None."""
+    while n is not None and not pred(n):
+        n = n.parent
+    return n
+
+
 def inside(n, pred):
-    p = n.parent
-    while p is not None:
-        if pred(p):
-            return True
-        p = p.parent
-    return False
+    return closest(n.parent, pred) is not None
 
 
 # ---------------------------------------------------------------- counting (page-contract §2)
@@ -129,20 +137,25 @@ def first_variant(cell):
     return vr is None or '1' in vr.split()
 
 
+def view_counts(cells, view):
+    """Marks per state in the first-variant cells tagged for view."""
+    n = dict.fromkeys(STATES, 0)
+    for c in cells:
+        if first_variant(c) and view in c.tokens('data-view'):
+            for st in cell_marks(c):
+                n[st] += 1
+    return n
+
+
 def layer_counts(root):
-    c = {k: dict.fromkeys(STATES, 0) for k in ('ui', 'seq', 'data')}
+    """UI takes + and Δ from After cells and − from Before cells; Sequence and Data count every mark."""
+    c = {k: dict.fromkeys(STATES, 0) for k, _, _ in LAYERS}
     ui = by_id(root, 'sec-ui')
     if ui is not None:
-        for cell in walk(ui):
-            if 'pv-v' not in cell.cls() or not first_variant(cell):
-                continue
-            t, m = cell.tokens('data-view'), cell_marks(cell)
-            if 'after' in t:
-                c['ui']['add'] += m.count('add')
-                c['ui']['chg'] += m.count('chg')
-            if 'before' in t:
-                c['ui']['del'] += m.count('del')
-    for key, sid in (('seq', 'sec-seq'), ('data', 'sec-data')):
+        cells = [n for n in walk(ui) if 'pv-v' in n.cls()]
+        a, b = view_counts(cells, 'after'), view_counts(cells, 'before')
+        c['ui'] = {'add': a['add'], 'del': b['del'], 'chg': a['chg']}
+    for key, _, sid in LAYERS[1:]:
         sec = by_id(root, sid)
         if sec is not None:
             for n in walk(sec, into_sub=True):
@@ -151,15 +164,31 @@ def layer_counts(root):
     return c
 
 
-def fmt_counts(d):
-    return ' '.join(f'{G[s]}{d[s]}' for s in STATES)
+def fmt_counts(d, zeros=True):
+    return ' '.join(f'{G[s]}{d[s]}' for s in STATES if zeros or d[s])
+
+
+def strip_cell(counts, present, is_plan):
+    """The count cell of one strip row: the layer's marks on a plan page, else what the page holds."""
+    if not present:
+        return 'no change'
+    return fmt_counts(counts) if is_plan else 'as is'
 
 
 # ---------------------------------------------------------------- _ids.md and the plan
+def read(path):
+    return open(path, encoding='utf-8').read()
+
+
+def write(path, text):
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text)
+
+
 def parse_ids(path):
     ids = {'slug': '', 'head': {}, 'usecases': [], 'scenarios': {}, 'order': [], 'flows': [], 'questions': [], 'bad': []}
     sec, cur, sub = None, None, None
-    for raw in open(path, encoding='utf-8').read().splitlines():
+    for raw in read(path).splitlines():
         line = raw.rstrip()
         m = re.match(r'^# Preview ids — (.+)$', line)
         if m:
@@ -253,16 +282,14 @@ def decision_rows(plan_text):
         if head is None:
             head = [c.lower() for c in cells]
             continue
-        if all(re.fullmatch(r':?-+:?', c) for c in cells if c):
-            continue
         if len(cells) != len(head) and len(cells) > 4:
             cells = cells[:2] + [' | '.join(cells[2:-2])] + [''] * (len(head) - 5) + cells[-2:]
         rows.append(dict(zip(head, cells)))
     return rows
 
 
-def needed_rows(plan_text):
-    return [r for r in decision_rows(plan_text) if r.get('review?', '').strip().lower() == 'needed']
+def needed_rows(rows):
+    return [r for r in rows if r.get('review?', '').strip().lower() == 'needed']
 
 
 # ---------------------------------------------------------------- assemble
@@ -283,6 +310,14 @@ def cut(s, n=20):
     return (t + '`' if t.count('`') % 2 else t) + '…'
 
 
+def cap(s):
+    return s[:1].upper() + s[1:]
+
+
+def plural(n, w):
+    return f'{n} {w}{"" if n == 1 else "s"}'
+
+
 def md_inline(s):
     return re.sub(r'`([^`]+)`', r'<code>\1</code>', e(s))
 
@@ -292,37 +327,25 @@ def part_name(sid, hid):
     return f's{int(m.group(1)):02d}{m.group(2)}-{hid}.html'
 
 
-def read(path):
-    return open(path, encoding='utf-8').read()
-
-
 def asset(name):
     return read(os.path.join(ASSETS, name)).rstrip('\n')
 
 
-def card_html(slug, s, hop_htmls, flows, ids):
+def card_html(slug, s, hop_htmls, flows):
     sid, title = s['id'], s['title']
-    cells = []
-    for h in hop_htmls:
-        for n in walk(parse(h)):
-            if 'pv-v' in n.cls():
-                cells.append(n)
-    has_b = any('before' in c.tokens('data-view') and 'after' not in c.tokens('data-view') for c in cells)
-    has_a = any('after' in c.tokens('data-view') and 'before' not in c.tokens('data-view') for c in cells)
-    current = any('current' in c.tokens('data-view') for c in cells)
+    cells = [n for h in hop_htmls for n in walk(parse(h)) if 'pv-v' in n.cls()]
+    views = [c.tokens('data-view') for c in cells]
+    has_b = any('before' in v and 'after' not in v for v in views)
+    has_a = any('after' in v and 'before' not in v for v in views)
+    current = any('current' in v for v in views)
     axes = []
     if s['variants']:
         r = ''.join(f'<input type="radio" name="{sid}-variant" id="{sid}-variant-{v}" data-i="{i}" data-id="{v}"{" checked" if i == 1 else ""}>'
                     f'<label for="{sid}-variant-{v}">{e(lbl)}</label>' for i, (v, lbl) in enumerate(s['variants'], 1))
         axes.append(f'<fieldset class="pv-ax pv-ax-variant"><legend>Variant</legend>{r}</fieldset>')
 
-    def tally(want):
-        n = dict.fromkeys(STATES, 0)
-        for c in cells:
-            if first_variant(c) and want in c.tokens('data-view'):
-                for st in cell_marks(c):
-                    n[st] += 1
-        return ' '.join(f'{G[k]}{n[k]}' for k in STATES if n[k])
+    def tally(view):  # the label counts every state its view draws
+        return fmt_counts(view_counts(cells, view), zeros=False)
 
     if has_b and has_a:
         a, b = tally('after'), tally('before')
@@ -338,8 +361,7 @@ def card_html(slug, s, hop_htmls, flows, ids):
                     f'<input type="radio" name="{sid}-width" id="{sid}-width-default" data-id="default" checked><label for="{sid}-width-default">Default</label>'
                     f'<input type="radio" name="{sid}-width" id="{sid}-width-narrow" data-id="narrow"><label for="{sid}-width-narrow">360 px</label></fieldset>')
     chips = ''.join(f' <a class="pv-chip" href="#{f["id"]}">Flow · {e(f["title"])}</a>' for f in flows if sid in f['cards'])
-    trig = s['kv'].get('trigger', '')
-    trig = trig[:1].upper() + trig[1:]
+    trig = cap(s['kv'].get('trigger', ''))
     path = ''
     parent, same = s['kv'].get('parent'), s['kv'].get('same-as-parent')
     if len(s['hops']) > 1 or (parent and same):
@@ -381,7 +403,7 @@ def assemble(rd, plan_path=None):
         return 1
 
     # UI: cards grouped by use case
-    scen = scen_dir = os.path.join(parts, '20-scenarios')  # hop files and chrome style files
+    scen_dir = os.path.join(parts, '20-scenarios')  # hop files and chrome style files
     styles = sorted(f for f in os.listdir(scen_dir) if f.startswith('001-style') and f.endswith('.html')) if os.path.isdir(scen_dir) else []
     uc_title = dict(ids['usecases'])
     groups = [u for u, _ in ids['usecases']]
@@ -392,32 +414,32 @@ def assemble(rd, plan_path=None):
             continue
         hop_htmls = []
         for h in s['hops']:
-            p = os.path.join(scen, part_name(sid, h['id']))
+            p = os.path.join(scen_dir, part_name(sid, h['id']))
             if os.path.isfile(p):
                 hop_htmls.append(read(p))
             else:
                 missing.append(os.path.relpath(p, rd))
-        u = s['kv'].get('use_case', '').split()[0] if s['kv'].get('use_case') else ''
+        u = (s['kv'].get('use_case', '').split() or [''])[0]
         if u not in uc_title:
             u = ''
             if '' not in groups:
                 groups.append('')
-        cards.setdefault(u, []).append((sid, card_html(slug, s, hop_htmls, ids['flows'], ids)))
+        cards.setdefault(u, []).append((sid, card_html(slug, s, hop_htmls, ids['flows'])))
+    # (use case, anchor, heading) for each group with cards: the UI headings, the strip links and the sidebar
+    shown = [(u, 'uc-' + (u or 'other'), (u + ' · ' + e(uc_title[u])) if u else 'Other scenarios') for u in groups if u in cards]
     ui = ''
     ncards = sum(len(v) for v in cards.values())
     if ncards:
         ui = '<section id="sec-ui" aria-labelledby="sec-ui-h">\n<h2 id="sec-ui-h">UI</h2>\n' + ''.join(read(os.path.join(scen_dir, f)) for f in styles)
-        for u in groups:
-            if u not in cards:
-                continue
-            ui += f'<h3 class="pv-uc" id="uc-{u or "other"}">{(u + " · " + e(uc_title[u])) if u else "Other scenarios"}</h3>\n'
-            ui += ''.join(h for _, h in cards[u])
+        for u, anchor, heading in shown:
+            ui += f'<h3 class="pv-uc" id="{anchor}">{heading}</h3>\n' + ''.join(h for _, h in cards[u])
         ui += '</section>\n'
 
     # Sequence: architecture delta first, then one figure per flow
     seq_bits = []
     arch = os.path.join(parts, '30-architecture.html')
-    if os.path.isfile(arch):
+    has_arch = os.path.isfile(arch)
+    if has_arch:
         seq_bits.append(read(arch))
     for f in ids['flows']:
         p = os.path.join(parts, f'40-{f["id"]}.html')
@@ -434,7 +456,7 @@ def assemble(rd, plan_path=None):
 
     # To review
     rows = decision_rows(plan_text) if is_plan else []
-    need = [r for r in rows if r.get('review?', '').strip().lower() == 'needed']
+    need = needed_rows(rows)
     review = ''
     if is_plan or ids['questions']:
         items = [f'<li data-q="{q}"><b>{q}</b> {md_inline(cut(t))}</li>' for q, t in ids['questions']]
@@ -450,7 +472,7 @@ def assemble(rd, plan_path=None):
             logh = ''
             for u in gorder:
                 rs = [r for r in rows if r.get('use case', '') == u]
-                name = f'{u} · {uc_title[u]}' if u in uc_title else (u[:1].upper() + u[1:] if u else 'Unassigned')
+                name = f'{u} · {uc_title[u]}' if u in uc_title else (cap(u) if u else 'Unassigned')
                 logh += (f'<h3>{e(name)}</h3><table><thead><tr><th>#</th><th>decision</th><th>why</th><th>evidence</th><th>result · review?</th></tr></thead><tbody>'
                          + ''.join(f'<tr><td>{e(r.get("#", ""))}</td><td>{md_inline(r.get("decision", ""))}</td><td>{md_inline(r.get("why", ""))}</td>'
                                    f'<td>{md_inline(r.get("evidence", ""))}</td><td>{e(r.get("result", ""))} · {e(r.get("review?", ""))}</td></tr>' for r in rs)
@@ -459,32 +481,33 @@ def assemble(rd, plan_path=None):
         review += '</section>\n'
 
     # strip: counts from the marks the layers hold
-    counts = layer_counts(parse(ui + seq + data))
+    body = ui + seq + data
+    layer = {'ui': ui, 'seq': seq, 'data': data}
+    counts = layer_counts(parse(body))
     used = {st for k in counts for st in STATES if counts[k][st]}
+    droot = parse(data)
+    nfig = sum(1 for n in walk(droot) if n.tag == 'figure')
+    nrow = sum(1 for n in walk(droot) if n.tag == 'tr' and inside(n, lambda p: p.tag == 'tbody'))
+    links = {'ui': plural(ncards, 'scenario') + ''.join(f' · <a href="#{anchor}">{u or "other"}</a>' for u, anchor, _ in shown),
+             'seq': ' · '.join((['<a href="#sec-seq">architecture</a>'] if has_arch else []) + [f'<a href="#{f["id"]}">{e(f["title"])}</a>' for f in ids['flows']]),
+             'data': ' · '.join(([f'<a href="#sec-data">{plural(nfig, "diagram")}</a>'] if nfig else []) + ([plural(nrow, 'contract row')] if nrow else []))}
 
-    def row(key, label, sid, body, present):
-        if not present:
-            return f'<tr><th>{label}</th><td class="n">no change</td><td></td></tr>'
-        n = fmt_counts(counts[key]) if is_plan else 'as is'
-        return f'<tr><th><a href="#{sid}">{label}</a></th><td class="n">{n}</td><td>{body}</td></tr>'
+    def row(key, label, sid):
+        n = strip_cell(counts[key], bool(layer[key]), is_plan)
+        if not layer[key]:
+            return f'<tr><th>{label}</th><td class="n">{n}</td><td></td></tr>'
+        return f'<tr><th><a href="#{sid}">{label}</a></th><td class="n">{n}</td><td>{links[key]}</td></tr>'
 
-    ui_links = f'{ncards} scenario{"s" if ncards != 1 else ""}' + ''.join(f' · <a href="#uc-{u or "other"}">{u or "other"}</a>' for u in groups if u in cards)
-    seq_links = ' · '.join(([f'<a href="#sec-seq">architecture</a>'] if os.path.isfile(arch) else []) + [f'<a href="#{f["id"]}">{e(f["title"])}</a>' for f in ids['flows']])
-    droot = parse(data) if data else None
-    nfig = sum(1 for n in walk(droot) if n.tag == 'figure') if droot else 0
-    nrow = sum(1 for n in walk(droot) if n.tag == 'tr' and inside(n, lambda p: p.tag == 'tbody')) if droot else 0
-    data_links = ' · '.join(x for x in ([f'<a href="#sec-data">{nfig} diagram{"s" if nfig != 1 else ""}</a>'] if nfig else []) + ([f'{nrow} contract row{"s" if nrow != 1 else ""}'] if nrow else []))
     legend = ''.join(f'<span class="pv-sw" data-d="{st}">{G[st]}</span>{w}' for st, w in (('add', 'added, solid'), ('del', 'removed, dashed'), ('chg', 'changed, double')) if st in used)
     prov = []
-    body_all = ui + seq + data
-    if 'data-pv="illus"' in body_all:
-        prov.append('<span class="pv-sw-illus" data-pv="illus">illustrative or sample</span>')
-    if 'data-gap="untraced"' in body_all:
+    if 'data-pv="illus"' in body:
+        prov.append('<span data-pv="illus">illustrative or sample</span>')
+    if 'data-gap="untraced"' in body:
         prov.append('<span class="pv-sw-gap" data-gap="untraced"></span>not traced')
-    if 'data-gap="unspecified"' in body_all:
+    if 'data-gap="unspecified"' in body:
         prov.append('<span class="pv-sw-gap" data-gap="unspecified"></span>left open')
     strip = ('<section id="sec-changes" aria-labelledby="sec-changes-h">\n<h2 id="sec-changes-h">Changes</h2>\n<table class="pv-strip"><tbody>'
-             + row('ui', 'UI', 'sec-ui', ui_links, bool(ui)) + row('seq', 'Sequence', 'sec-seq', seq_links, bool(seq)) + row('data', 'Data', 'sec-data', data_links, bool(data))
+             + ''.join(row(key, label, sid) for key, label, sid in LAYERS)
              + '</tbody></table>\n'
              + (f'<p class="pv-legend">{legend}</p>\n' if legend else '')
              + (f'<p class="pv-legend">{" · ".join(prov)}</p>\n' if prov else '')
@@ -497,16 +520,11 @@ def assemble(rd, plan_path=None):
     cdn = ''.join(f'<script src="{ea(u)}"></script>\n' for u in ids['head'].get('cdn', '').split())
     toc = ['<li><a href="#sec-changes">Changes</a></li>']
     if ui:
-        sub = ''
-        for u in groups:
-            if u in cards:
-                sub += (f'<li><a href="#uc-{u or "other"}">{(u + " · " + e(uc_title[u])) if u else "Other scenarios"}</a><ol>'
-                        + ''.join(f'<li><a href="#scn-{sid}"><span class="pg-id">{sid}</span> <span>{e(ids["scenarios"][sid]["title"])}</span></a></li>' for sid, _ in cards[u]) + '</ol></li>')
+        sub = ''.join(f'<li><a href="#{anchor}">{heading}</a><ol>'
+                      + ''.join(f'<li><a href="#scn-{sid}"><span class="pg-id">{sid}</span> <span>{e(ids["scenarios"][sid]["title"])}</span></a></li>' for sid, _ in cards[u]) + '</ol></li>'
+                      for u, anchor, heading in shown)
         toc.append(f'<li><a href="#sec-ui">UI <span class="pg-n">{ncards}</span></a><ol>{sub}</ol></li>')
-    if seq:
-        toc.append('<li><a href="#sec-seq">Sequence</a></li>')
-    if data:
-        toc.append('<li><a href="#sec-data">Data</a></li>')
+    toc += [f'<li><a href="#{sid}">{label}</a></li>' for key, label, sid in LAYERS[1:] if layer[key]]
     if review:
         toc.append(f'<li><a href="#sec-review">To review <span class="pg-n">{len(need) + len(ids["questions"])}</span></a></li>')
     stamp = f'plan @ {sha[:8]} · {now}' if is_plan else f'as of {now}'
@@ -522,18 +540,16 @@ def assemble(rd, plan_path=None):
             '<button type="button" class="pg-theme" hidden>Switch theme</button>\n<textarea class="pv-fallback" readonly hidden aria-label="Copy this text"></textarea>\n</div>\n</aside>\n'
             f'<div class="pg-main">\n<header class="pg-head"><h1>{e(title)} <span class="pg-stamp">· {stamp}</span></h1>'
             '<p class="pv-noscript">Copy needs scripts, select the text instead.</p><p id="pv-live" class="pg-sr" aria-live="polite"></p></header>\n<main id="main">\n')
-    left = [n for n, present in (('UI', ui), ('Sequence', seq), ('Data', data)) if not present]
+    left = [label for key, label, _ in LAYERS if not layer[key]]
     foot_bits = []
     if left:
         foot_bits.append(('No change: ' if is_plan else 'Not shown for this subject: ') + ', '.join(left))
-    if not os.path.isfile(arch):
+    if not has_arch:
         foot_bits.append('no topology change' if is_plan else 'no architecture drawn')
-    foot_txt = ' · '.join(foot_bits)
-    foot = (f'<footer id="sec-foot"><p>{e(foot_txt[:1].upper() + foot_txt[1:])}.</p></footer>\n</main>\n</div>\n</div>\n'
+    foot = (f'<footer id="sec-foot"><p>{e(cap(" · ".join(foot_bits)))}.</p></footer>\n</main>\n</div>\n</div>\n'
             f'<script>\n{asset("page.js")}\n</script>\n</body>\n</html>\n')
-    page = head + strip + ui + seq + data + review + foot
-    out = os.path.join(rd, 'review.html')
-    open(out, 'w', encoding='utf-8').write(page)
+    page = head + strip + body + review + foot
+    write(os.path.join(rd, 'review.html'), page)
 
     # _built.md: the page line; start: is the writer's, end: is open-page.sh's
     bp = os.path.join(rd, '_built.md')
@@ -541,14 +557,20 @@ def assemble(rd, plan_path=None):
     keep = [l for l in old if not l.startswith('review.html ')]
     b = page.encode('utf-8')
     keep.append(f'review.html {len(b)} B sha={hashlib.sha256(b).hexdigest()[:12]} assemble.sh')
-    open(bp, 'w', encoding='utf-8').write('\n'.join(keep) + '\n')
-    print(f'review.html {len(b)} B · UI {fmt_counts(counts["ui"])} · Sequence {fmt_counts(counts["seq"])} · Data {fmt_counts(counts["data"])} · cards {ncards}')
+    write(bp, '\n'.join(keep) + '\n')
+    print(f'review.html {len(b)} B · ' + ' · '.join(f'{label} {fmt_counts(counts[key])}' for key, label, _ in LAYERS) + f' · cards {ncards}')
     return 0
 
 
 # ---------------------------------------------------------------- check (page-contract §8)
 CHANGE_TEXT = re.compile('NEW · §|[➊-➓]|pv-newtag|plan leaves open:|not traced:')
 MARK_SEL = re.compile(r'\[\s*data-(?:d|pv|gap)\b')
+GAP_SIZE = ('width', 'height', 'display', 'min-width', 'min-height', 'vertical-align')
+
+
+def mark_prop_ok(p, gap=False):
+    """A property a mark may set (§8); gap: a data-gap stand-in's own inline style, which may also set its size."""
+    return p == 'color' or p.startswith(('outline', 'background', 'text-decoration')) or (gap and p in GAP_SIZE)
 
 
 def css_bad(css):
@@ -561,7 +583,7 @@ def css_bad(css):
             if ':' not in decl:
                 continue
             p = decl.split(':', 1)[0].strip().lower()
-            if not (p == 'color' or p.startswith('--') or p.startswith('outline') or p.startswith('background') or p.startswith('text-decoration')):
+            if not (mark_prop_ok(p) or p.startswith('--')):
                 bad.append(f'{sel.strip()} {{{p}}}')
     return bad
 
@@ -578,13 +600,7 @@ def visible_lines(root):
                         v = n.attrs.get('data-id')
                     if inside(n, lambda p: 'pv-ax-variant' in p.cls()):
                         i = n.attrs.get('data-i')
-            chosen[id(card)] = (v, i)
-
-    def card_of(n):
-        p = n.parent
-        while p is not None and 'pv-scn' not in p.cls():
-            p = p.parent
-        return p
+            chosen[card] = (v, i)
 
     hidden_cls = {'pg-sr', 'pv-cap', 'pv-payload', 'pv-noscript', 'pg-side'}
 
@@ -598,8 +614,7 @@ def visible_lines(root):
         if n.parent is not None and n.parent.tag == 'details' and 'open' not in n.parent.attrs and n.tag != 'summary':
             return True
         if 'pv-v' in n.cls():
-            c = card_of(n)
-            v, i = chosen.get(id(c), (None, None)) if c is not None else (None, None)
+            v, i = chosen.get(closest(n.parent, lambda p: 'pv-scn' in p.cls()), (None, None))
             if v and v not in n.tokens('data-view'):
                 return True
             if i and 'data-vr' in n.attrs and i not in n.tokens('data-vr'):
@@ -612,7 +627,7 @@ def visible_lines(root):
     for sc in scope:
         for n in walk(sc, skip=skip):
             if n.tag in line_tags and not inside(n, lambda p: p.tag in line_tags):
-                t = ' '.join(text_of(n, skip).split())
+                t = norm(n, skip)
                 if t:
                     lines.append(t)
     return lines
@@ -624,14 +639,8 @@ def check(target):
     raw = open(page, encoding='utf-8', errors='replace').read()
     out = []
 
-    def ok(m):
-        out.append('OK   ' + m)
-
-    def bad(m):
-        out.append('BAD  ' + m)
-
     def res(cond, good, badm):
-        ok(good) if cond else bad(badm)
+        out.append('OK   ' + good if cond else 'BAD  ' + badm)
 
     root = parse(raw)
     res(raw[:64].lower().lstrip().startswith('<!doctype html'), 'doctype', 'doctype missing')
@@ -646,11 +655,10 @@ def check(target):
     dead = [h for h in hrefs if h not in idset]
     res(not dead, f'page links resolve ({len(hrefs)})', 'links with no target: ' + ' '.join(dead))
     n_assets = len(re.findall(r'/\* mentor previewing assets/page\.(?:css|js):', raw))
-    res(n_assets == 2 and '{{include ' not in raw, 'assets inlined', f'assets: {n_assets} of 2 inlined')
+    res(n_assets == 2, 'assets inlined', f'assets: {n_assets} of 2 inlined')
+
     def mermaid_fig(n):
-        f = n.parent
-        while f is not None and 'pv-dd' not in f.cls():
-            f = f.parent
+        f = closest(n.parent, lambda p: 'pv-dd' in p.cls())
         return f is not None and any(k.tag == 'pre' and 'mermaid' in k.cls() for k in walk(f))
     scripts = [n for n in walk(root) if n.tag == 'script' and inside(n, lambda p: 'pv-hop' in p.cls() or 'pv-dd' in p.cls()) and not mermaid_fig(n)]
     res(not scripts, 'no script in hops or diagrams', f'{len(scripts)} script tags in hops or diagrams')
@@ -661,9 +669,7 @@ def check(target):
     hops = [n for n in walk(root) if 'pv-hop' in n.cls()]
 
     def hop_name(n):
-        h = n
-        while h is not None and 'pv-hop' not in h.cls():
-            h = h.parent
+        h = closest(n, lambda p: 'pv-hop' in p.cls())
         return h.attrs.get('id', '?') if h is not None else '?'
 
     # change text in hops (payloads and their srcdoc bodies)
@@ -687,7 +693,7 @@ def check(target):
             inpay = inside(n, lambda p: 'pv-payload' in p.cls() or p.tag == '#root' and p is not root)
             if not inpay:
                 continue
-            kids = [k for k in n.kids if not isinstance(k, str)]
+            kids = n.els()
             txt = ''.join(k for k in n.kids if isinstance(k, str)).strip()
             if 'data-d' in n.attrs and len(kids) == 1 and not txt and n.tag not in VOID:
                 wrap.append(f'{h.attrs.get("id", "?")} {n.tag}[data-d] has one child')
@@ -701,13 +707,11 @@ def check(target):
     for n in walk(root, into_sub=True):
         if n.tag == 'style':
             cssbad += css_bad(text_of(n))
-    for n in walk(root, into_sub=True):
         if 'style' in n.attrs and ('data-d' in n.attrs or 'data-gap' in n.attrs or 'data-pv' in n.attrs):
             for decl in n.attrs['style'].split(';'):
                 p = decl.split(':', 1)[0].strip().lower()
-                if p and decl.count(':') and not (p == 'color' or p.startswith('outline') or p.startswith('background') or p.startswith('text-decoration')):
-                    if not ('data-gap' in n.attrs and p in ('width', 'height', 'display', 'min-width', 'min-height', 'vertical-align')):
-                        cssbad.append(f'inline style on {n.tag}[data-*] {{{p}}}')
+                if p and ':' in decl and not mark_prop_ok(p, gap='data-gap' in n.attrs):
+                    cssbad.append(f'inline style on {n.tag}[data-*] {{{p}}}')
     res(not cssbad, 'mark CSS sets no layout', 'mark CSS sets layout: ' + '; '.join(sorted(set(cssbad))))
 
     # cells: After marks, single cells, glyph lists
@@ -722,7 +726,7 @@ def check(target):
         if {'before', 'after'} <= t and 'diff' not in t and ({'del', 'chg'} & set(m)):
             single.append(where)
         lists = [n for n in walk(c) if n.tag == 'ul' and 'pv-diffs' in n.cls() and not inside(n, lambda p: 'pv-payload' in p.cls())]
-        items = [' '.join(text_of(li).split()) for ul in lists for li in ul.kids if not isinstance(li, str) and li.tag == 'li']
+        items = [norm(li) for ul in lists for li in ul.els() if li.tag == 'li']
         got = {'add': sum(1 for x in items if x.startswith('+')), 'del': sum(1 for x in items if x[:1] in ('−', '-')), 'chg': sum(1 for x in items if x.startswith('Δ'))}
         want = {s: m.count(s) for s in STATES}
         if (m or lists) and got != want:
@@ -748,19 +752,19 @@ def check(target):
 
     # strip
     main = next((n for n in walk(root) if n.tag == 'main'), None)
-    first = next((k for k in main.kids if not isinstance(k, str)), None) if main is not None else None
+    first = next(iter(main.els()), None) if main is not None else None
     strip = by_id(root, 'sec-changes')
     rows = [n for n in walk(strip) if n.tag == 'tr'] if strip is not None else []
-    labels = [' '.join(text_of(next((k for k in r.kids if not isinstance(k, str) and k.tag == 'th'), r)).split()) for r in rows]
-    good = first is not None and first.attrs.get('id') == 'sec-changes' and labels == ['UI', 'Sequence', 'Data']
+    labels = [norm(next((k for k in r.els() if k.tag == 'th'), r)) for r in rows]
+    good = first is not None and first.attrs.get('id') == 'sec-changes' and labels == [label for _, label, _ in LAYERS]
     res(good, 'change strip first, three rows', f'change strip missing or malformed (first section {first.attrs.get("id") if first is not None else None}, rows {labels})')
     if good and is_plan:
         cnt = layer_counts(root)
         wrong = []
-        for r, key in zip(rows, ('ui', 'seq', 'data')):
+        for r, (key, _, sid) in zip(rows, LAYERS):
             n = next((k for k in walk(r) if 'n' in k.cls()), None)
-            shown = ' '.join(text_of(n).split()) if n is not None else ''
-            want = fmt_counts(cnt[key]) if any(cnt[key].values()) or by_id(root, {'ui': 'sec-ui', 'seq': 'sec-seq', 'data': 'sec-data'}[key]) is not None else 'no change'
+            shown = norm(n) if n is not None else ''
+            want = strip_cell(cnt[key], by_id(root, sid) is not None, True)
             if shown != want:
                 wrong.append(f'{key} shows "{shown}", marks give "{want}"')
         res(not wrong, 'strip counts equal the marks', 'strip counts: ' + '; '.join(wrong))
@@ -779,14 +783,14 @@ def check(target):
     # To review
     rev = by_id(root, 'sec-review')
     if rev is not None:
-        lis = [n for ol in walk(rev) if ol.tag == 'ol' and 'pv-tr' in ol.cls() for n in ol.kids if not isinstance(n, str) and n.tag == 'li']
-        stray = [' '.join(text_of(li).split())[:40] for li in lis if 'data-q' not in li.attrs and 'data-row' not in li.attrs]
+        lis = [n for ol in walk(rev) if ol.tag == 'ol' and 'pv-tr' in ol.cls() for n in ol.els() if n.tag == 'li']
+        stray = [norm(li)[:40] for li in lis if 'data-q' not in li.attrs and 'data-row' not in li.attrs]
         rows_shown = {li.attrs['data-row'] for li in lis if 'data-row' in li.attrs}
         qs_shown = {li.attrs['data-q'] for li in lis if 'data-q' in li.attrs}
         probs = [f'not a question or needed row: {s}' for s in stray]
         pp = os.path.join(rd, '_plan.md')
         if os.path.isfile(pp):
-            need = {r.get('#', '') for r in needed_rows(read(pp))}
+            need = {r.get('#', '') for r in needed_rows(decision_rows(read(pp)))}
             if rows_shown != need:
                 probs.append(f'rows shown {sorted(rows_shown)} but review?: needed rows are {sorted(need)}')
         ip = os.path.join(rd, '_ids.md')
@@ -801,7 +805,7 @@ def check(target):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[0] not in ('assemble', 'check', 'counts'):
+    if len(argv) < 2 or argv[0] not in ('assemble', 'check'):
         print(__doc__.strip().split('\n\n')[0], file=sys.stderr)
         return 2
     cmd, target = argv[0], argv[1]
@@ -811,12 +815,7 @@ def main(argv):
     if cmd == 'assemble':
         plan = argv[argv.index('--plan') + 1] if '--plan' in argv else None
         return assemble(target, plan)
-    if cmd == 'check':
-        return check(target)
-    page = os.path.join(target, 'review.html') if os.path.isdir(target) else target
-    c = layer_counts(parse(read(page)))
-    print(' · '.join(f'{k} {fmt_counts(c[k])}' for k in ('ui', 'seq', 'data')))
-    return 0
+    return check(target)
 
 
 if __name__ == '__main__':

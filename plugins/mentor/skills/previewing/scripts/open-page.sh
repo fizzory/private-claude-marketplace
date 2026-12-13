@@ -6,7 +6,7 @@
 #
 #   open-page.sh PAGE.html
 set -u
-[ $# -eq 1 ] || { sed -n '7p' "$0" | sed 's/^# //' >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: open-page.sh PAGE.html" >&2; exit 2; }
 # Record end: in _built.md beside the page, so the build time includes the look and the open.
 built="$(dirname "$1")/_built.md"
 if [ -f "$1" ]; then { grep -v '^end: ' "$built" 2>/dev/null; printf 'end: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')"; } > "$built.new" && mv "$built.new" "$built"; fi

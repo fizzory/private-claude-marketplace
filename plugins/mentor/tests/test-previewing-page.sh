@@ -15,9 +15,10 @@ fails=0
 ok() { printf 'PASS %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
 has() { if grep -qF -- "$2" "$3"; then ok "$1"; else bad "$1: missing '$2'"; fi; }
+lacks() { if grep -qE -- "$2" "$3"; then bad "$1: found '$(grep -m1 -oE -- "$2" "$3")'"; else ok "$1"; fi; }
 
 fresh() { rm -rf "$t/$1"; mkdir -p "$t/$1"; cp -R "$fixture/." "$t/$1/"; }
-page_py() { python3 -B - "$@"; }
+page_py() { PYTHONPATH="$skill/scripts" python3 -B - "$@"; }
 
 # ---- the fixture page builds and passes
 fresh good
@@ -25,8 +26,8 @@ if bash "$assemble" "$t/good" > "$t/assemble.out" 2>&1; then ok "assemble.sh bui
 page="$t/good/review.html"
 if bash "$check" "$t/good" > "$t/check.out" 2>&1; then ok "check-page.sh passes the fixture page"; else bad "check-page.sh passes the fixture page"; cat "$t/check.out"; fi
 bash "$check" "$page" > /dev/null 2>&1 && ok "check-page.sh takes a page path too" || bad "check-page.sh takes a page path too"
-grep -q '^BAD' "$t/check.out" && bad "no BAD line on the fixture" || ok "no BAD line on the fixture"
-grep -q '^end: ' "$t/good/_built.md" && bad "assemble.sh leaves end: to open-page.sh" || ok "assemble.sh leaves end: to open-page.sh"
+lacks "no BAD line on the fixture" '^BAD' "$t/check.out"
+lacks "assemble.sh leaves end: to open-page.sh" '^end: ' "$t/good/_built.md"
 MENTOR_PLAN_OPEN=off bash "$skill/scripts/open-page.sh" "$t/good/review.html" > "$t/open.out" 2>&1
 has "open-page.sh honours MENTOR_PLAN_OPEN=off" "not opened (MENTOR_PLAN_OPEN=off)" "$t/open.out"
 has "open-page.sh records the build's end time" "end: " "$t/good/_built.md"
@@ -38,26 +39,25 @@ for rule in '[data-d]{outline-offset:-2px}' '[data-d=add]{outline:2px solid var(
   'svg.dd [data-d]{outline:0}'; do
   has "page.css holds the mark rule $rule" "$rule" "$css"
 done
-page_py "$skill/scripts" "$css" > "$t/css.out" <<'PY'
-import sys; sys.path.insert(0, sys.argv[1]); import pagekit
-bad = pagekit.css_bad(open(sys.argv[2], encoding='utf-8').read())
+page_py "$css" > "$t/css.out" <<'PY'
+import sys, pagekit as k
+bad = k.css_bad(k.read(sys.argv[1]))
 if bad: print('\n'.join(bad))
 PY
 [ -s "$t/css.out" ] && bad "page.css rules on marks set no layout: $(cat "$t/css.out")" || ok "page.css rules on marks set no layout"
-grep -qE 'pv-newtag|font-style:italic' "$css" && bad "page.css has no tag or italic rule" || ok "page.css has no tag or italic rule"
+lacks "page.css has no tag or italic rule" 'pv-newtag|font-style:italic' "$css"
 js_bytes="$(wc -c < "$skill/assets/page.js" | tr -d ' ')"
 [ "$js_bytes" -le 4600 ] && ok "page.js is $js_bytes B (≤ 4,600)" || bad "page.js is $js_bytes B (> 4,600)"
-grep -q 'data-d' "$skill/assets/page.js" && bad "page.js does nothing for marks" || ok "page.js does nothing for marks"
+lacks "page.js does nothing for marks" 'data-d' "$skill/assets/page.js"
 loaded="$(cat "$skill/SKILL.md" "$skill/references/page-contract.md" "$skill/references/surface-mockup-contract.md" | wc -c | tr -d ' ')"
 [ "$loaded" -le 80000 ] && ok "always-loaded skill text is $loaded B (≤ 80,000)" || bad "always-loaded skill text is $loaded B (> 80,000)"
 
 # ---- steps 4 and 5: page shape, diagrams, strip, To review
-page_py "$page" "$skill/scripts" > "$t/shape.out" <<'PY'
-import re, sys
-sys.path.insert(0, sys.argv[2]); import pagekit as k
-root = k.parse(open(sys.argv[1], encoding='utf-8').read())
+page_py "$page" > "$t/shape.out" <<'PY'
+import sys, pagekit as k
+root = k.parse(k.read(sys.argv[1]))
 main = next(n for n in k.walk(root) if n.tag == 'main')
-first = next(n for n in main.kids if not isinstance(n, str))
+first = main.els()[0]
 rows = [n for n in k.walk(first) if n.tag == 'tr']
 print('first', first.attrs.get('id'), 'rows', len(rows))
 for sec in ('sec-seq', 'sec-data'):
@@ -69,9 +69,9 @@ print('review', ' '.join(sorted(n.attrs.get('data-row') or n.attrs.get('data-q')
 print('review-max-words', max(len(k.text_of(n).split()) for n in lis))
 log = next(n for n in k.walk(rev) if n.tag == 'details')
 print('log-open', 'open' in log.attrs)
-print('log-summary', ' '.join(k.text_of(next(c for c in log.kids if not isinstance(c, str) and c.tag == 'summary')).split()))
-print('log-groups', ' | '.join(' '.join(k.text_of(h).split()) for h in k.walk(log) if h.tag == 'h3'))
-print('strip', ' | '.join(' '.join(k.text_of(td).split()) for td in k.walk(first) if 'n' in td.cls()))
+print('log-summary', k.norm(next(c for c in log.els() if c.tag == 'summary')))
+print('log-groups', ' | '.join(k.norm(h) for h in k.walk(log) if h.tag == 'h3'))
+print('strip', ' | '.join(k.norm(td) for td in k.walk(first) if 'n' in td.cls()))
 PY
 has "the first section in main is the change strip with three rows" "first sec-changes rows 3" "$t/shape.out"
 has "the sequence diagram holds g[data-d] for every state" "sec-seq add del chg" "$t/shape.out"
@@ -79,13 +79,13 @@ has "the ER diagram holds g[data-d] for every state" "sec-data add del chg" "$t/
 grep -qxF "review 2 4 Q1" "$t/shape.out" && ok "To review shows exactly the open question and the review?: needed rows" || bad "To review shows exactly the open question and the review?: needed rows: $(grep ^review "$t/shape.out")"
 has "the full decision log is closed" "log-open False" "$t/shape.out"
 has "the closed log counts the plan's 5 rows, not the table separator" "log-summary Full decision log · 5 rows by use case" "$t/shape.out"
-grep -q '^log-groups.*Unassigned' "$t/shape.out" && bad "the closed log has no Unassigned group: $(grep ^log-groups "$t/shape.out")" || ok "the closed log has no Unassigned group"
+lacks "the closed log has no Unassigned group" '^log-groups.*Unassigned' "$t/shape.out"
 w="$(sed -n 's/^review-max-words //p' "$t/shape.out")"
 [ "${w:-99}" -le 25 ] && ok "every To review item is at most 25 words ($w)" || bad "every To review item is at most 25 words ($w)"
 has "the strip counts the marks per layer" "strip +4 −2 Δ3 | +3 −3 Δ2 | +15 −3 Δ4" "$t/shape.out"
 n="$(grep -o 'data-d=&quot;' "$page" | wc -l | tr -d ' ')"
 [ "$n" -ge 3 ] && ok "marks inside srcdoc frames are written escaped ($n)" || bad "marks inside srcdoc frames are written escaped ($n)"
-grep -qE 'pg-meta|pg-lede|data-parent|Edge case of' "$page" && bad "no title dl, section lede or edge-card subtitle" || ok "no title dl, section lede or edge-card subtitle"
+lacks "no title dl, section lede or edge-card subtitle" 'pg-meta|pg-lede|data-parent|Edge case of' "$page"
 
 # ---- planted defects: check-page.sh must exit non-zero, naming the defect
 plant() {  # $1 label, $2 expected BAD text, $3 "asis" when review.html itself holds the defect
@@ -120,15 +120,14 @@ plant 'Δ in an add-only single cell' 'BAD  single cell holds'
 fresh p; long='Add-only hops draw one cell tagged for both views, because Before is the After minus its outlines, which saves a frame on every hop that only gains elements and keeps the pair for any removal'
 sed -i.bak "s/| Add-only hops draw one cell |/| $long |/" "$t/p/_plan.md"
 bash "$assemble" "$t/p" > /dev/null 2>&1 || true
-page_py "$t/p/review.html" "$skill/scripts" > "$t/long.out" <<'PY'
-import sys
-sys.path.insert(0, sys.argv[2]); import pagekit as k
-root = k.parse(open(sys.argv[1], encoding='utf-8').read())
+page_py "$t/p/review.html" > "$t/long.out" <<'PY'
+import sys, pagekit as k
+root = k.parse(k.read(sys.argv[1]))
 rev = k.by_id(root, 'sec-review')
 li = next(n for n in k.walk(rev) if n.tag == 'li' and n.attrs.get('data-row') == '4')
 log = next(n for n in k.walk(rev) if n.tag == 'details')
-t = ' '.join(k.text_of(li).split())
-print('words', len(t.split()), 'ellipsis', t.endswith('…'), 'full-in-log', 'keeps the pair for any removal' in ' '.join(k.text_of(log).split()))
+t = k.norm(li)
+print('words', len(t.split()), 'ellipsis', t.endswith('…'), 'full-in-log', 'keeps the pair for any removal' in k.norm(log))
 PY
 grep -qxF "words 21 ellipsis True full-in-log True" "$t/long.out" && ok "planted long row: To review cuts it to 20 words with an ellipsis, the closed log keeps it whole" || bad "planted long row: $(cat "$t/long.out")"
 bash "$check" "$t/p" > /dev/null 2>&1 && ok "planted long row: the page still passes check-page.sh" || bad "planted long row: the page still passes check-page.sh"

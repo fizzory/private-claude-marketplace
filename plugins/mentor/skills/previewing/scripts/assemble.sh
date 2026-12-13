@@ -9,7 +9,6 @@
 # Exit 0 on success, 1 when a part _ids.md names is missing, 2 on bad usage or no python3.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd -P)"
-[ $# -ge 1 ] || { sed -n '7p' "$0" | sed 's/^# //' >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: assemble.sh REVIEW_DIR [--plan PLAN.md]" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "assemble.sh: python3 is required" >&2; exit 2; }
-export PYTHONDONTWRITEBYTECODE=1
 exec python3 "$here/pagekit.py" assemble "$@"

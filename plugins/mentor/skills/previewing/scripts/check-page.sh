@@ -8,7 +8,6 @@
 # Exit 0 when nothing is BAD, 1 when anything is, 2 on bad usage or no python3.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd -P)"
-[ $# -eq 1 ] || { sed -n '6p' "$0" | sed 's/^# //' >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: check-page.sh REVIEW_DIR | PAGE.html" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "check-page.sh: python3 is required" >&2; exit 2; }
-export PYTHONDONTWRITEBYTECODE=1
 exec python3 "$here/pagekit.py" check "$1"

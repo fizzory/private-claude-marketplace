@@ -55,7 +55,7 @@ the planning workflow. Before adding a hook, script, state token, or `plan-state
 subcommand, amend this paragraph first: if the addition contradicts it, the addition is
 wrong. `plan-state.sh begin-run <slug>` shares the existing run-marker writer with
 approval; `retro-pr-body-check.sh` is a read-only CLI for PR-body structure and
-redaction, not a hook or run sequencer; previewing's `scripts/md-slice.sh` is a read-only CLI
+redaction (v9.3.0 adds its `--issue`/`--forbid` modes for the mentor issue draft), not a hook or run sequencer; previewing's `scripts/md-slice.sh` is a read-only CLI
 that prints a Markdown file's heading index, sections or numbered table rows, not a hook or run
 sequencer; previewing's `scripts/assemble.sh`, `check-page.sh` and `open-page.sh` (with their shared
 `pagekit.py`) build, check and open a review page under `.mentor/reviews/`, read no run state and are not
@@ -137,7 +137,7 @@ another host, invoke the matching skill or describe the same intent naturally.
 | Command | What it does |
 |---|---|
 | `/mentor:plan <task>` | The gated plan flow (above). |
-| `/mentor:retro [session]` | **Retrospective of a finished session** — rebuilds the session from disk (even across compactions, Claude/Codex subagents and agt workers), runs the `retrospective` skill: three reviewers and a synthesizer, accepted skill changes, one PR/MR per repository without plan approval, one independent grade, and a short report of lessons, changes and what needs you. Resumes its own saved retro; refuses another active/paused run or a live own/legacy gate, leaving that gate untouched. Missing `jq` stops entry. Changes without available delivery stay local and are reported; only a human merges. Offered after a completed run, never auto-started. `--claude-config` / `--codex-home` / `--agt-home` select transcript roots. |
+| `/mentor:retro [session]` | **Retrospective of a finished session** — rebuilds the session from disk (even across compactions, Claude/Codex subagents and agt workers), runs the `retrospective` skill: three reviewers and a synthesizer, accepted skill changes, one PR/MR per repository without plan approval, one independent grade, and a short report of lessons, changes and what needs you. A lesson about mentor itself is never forked: it lands in mentor's own repo, or as one issue draft filed in mentor's marketplace repo only on your yes after the report. Resumes its own saved retro; refuses another active/paused run or a live own/legacy gate, leaving that gate untouched. Missing `jq` stops entry. Changes without available delivery stay local and are reported; only a human merges. Offered after a completed run, never auto-started. `--claude-config` / `--codex-home` / `--agt-home` select transcript roots. |
 | `/mentor:preview [subject]` | **One scenario-based review page for a plan or any subject** — a repo subsystem, a doc, a mentor plan, or the thing under discussion; no plan file or planning session required. Shows what changes on three layers: a change strip on the first screen; the UI, with a mark on every changed element of every surface each scenario reaches (cards grouped by use case, each edge case its own card); one merged delta diagram per changed flow (plus an architecture delta when topology moves); a merged delta of the data; and To review, the open questions and the decisions marked for review; every card has a comment box with Copy, and open questions come back to chat one at a time. Writes `.mentor/reviews/<subject-slug>/review.html` (gitignored), opens it, and offers to publish it on Claude. `planning` Step 5 delegates here for an in-planning page. |
 | `/mentor:ship` | Finish the current branch: clean-check → `/simplify` → tests → push + auto-open PR/MR (or push to upstream). Standalone it asks; inside a plan run (the software playbook's deliver mode) it follows the plan's Definition of done and puts the Done review in the PR body. Never force-pushes. |
 | `/mentor:merge [PR#]` | The tail `/mentor:ship` leaves off: one bounded `gh pr checks --watch`, then one triage — no runner started the job (spends no rerun; you choose spaced **Keep rerunning** within a window you set, **Merge anyway**, or **Leave open**) / flake (one rerun max) / regression (stop and report) / already broken on the base branch (don't spend the rerun; you choose **Merge anyway** or **Leave open**, and any leftover work is named in the report) — then an independent verifier grades the PR, and it merges only on your explicit choice (or under a constitution that grants merge; **Auto-merge on green** is offered only when the repository allows auto-merge), then walks the runbook's after-merge steps, pausing on always-pause lines, and inside a plan run has a fresh verifier grade that walk. GitHub-only. |
@@ -153,7 +153,7 @@ The eight public skills are `planning`, `grilling`, `previewing`, `shipping`, `m
 |---|---|
 | `planning` | Plan any goal, select matching runtime playbooks, take one approval, then run to a verified Goal check with a decision log and Done review. |
 | `grilling` | Pressure-test a plan or design before approval, settling discoverable facts first and asking genuine product questions one at a time. |
-| `retrospective` | Look back at one finished session, turn its lessons into skill changes delivered as one PR/MR per repository without plan approval, grade once, and report the lessons, changes and what needs you. Batch harvesting across sessions stays with loom. |
+| `retrospective` | Look back at one finished session, turn its lessons into skill changes delivered as one PR/MR per repository without plan approval, grade once, and report the lessons, changes and what needs you. Lessons for mentor itself go upstream: applied in mentor's repo, or offered as one user-approved issue. Batch harvesting across sessions stays with loom. |
 | `previewing` | Build a local scenario-based HTML review page for a plan or any subject, including the affected surfaces, edge cases and comment boxes. |
 | `shipping` | Finish the current branch, run the required checks, then push and open a PR with the Done review when inside a plan run. |
 | `merging` | Watch CI, triage a failure, obtain a fresh pre-merge grade and merge under the governing approval contract. |
@@ -247,7 +247,7 @@ Since v3.0.0 that binds automated contributors in a stronger form as well: **new
 land as skill prose or `references/rationale.md` — never as new hooks, new scripts, new
 state tokens, or new `plan-state.sh` subcommands.** (v6.0.0's Stop hook/run marker,
 v6.3.0's plan-file pointers/hash commands, and v6.5.0's `plan-state.sh begin-run`
-subcommand and `retro-pr-body-check.sh` CLI, previewing's read-only `md-slice.sh`, v9.1.0's previewing page scripts, and v8.0.0's run-ownership and wait helpers are sanctioned exceptions, added by
+subcommand and `retro-pr-body-check.sh` CLI (with v9.3.0's `--issue`/`--forbid` modes), previewing's read-only `md-slice.sh`, v9.1.0's previewing page scripts, and v8.0.0's run-ownership and wait helpers are sanctioned exceptions, added by
 human-approved plans that amended the charter first — the route any future machinery
 takes too.) A new domain's know-how lands as a new
 indexed reference under `skills/planning/references/playbooks/`, never as domain text
@@ -475,7 +475,7 @@ The plan auto-open knobs (`MENTOR_PLAN_OPENER`, `MENTOR_PLAN_OPEN`, …) are lis
 | `hooks/plan-continue.sh` | **Run continuation.** Stop permits background work and declared waits silently. An owned `in_progress` run can emit one continuation for unchanged plan and effective verdict content. See the [Claude Code adapter](adapters/claude/README.md#shared-run-contract). |
 | `hooks/plan-reattach.sh` | **Plan re-attachment.** SessionStart attaches an armed draft, an exact live run, or unclaimed recovery. A foreign claim gets one ownership line. A missing plan can point at its latest review snapshot. An expired wait is announced once on the first owner wake. |
 | `hooks/plan-state.sh` | **The one plan-state API** (not a hook — skills call it directly). `init` / `start` / `begin-run` / `wait` / `set` / `set-deps` / `record-write` / `drift` / `tick` / `verify` / `list [--owners]` / `current [--any]` / `query` / `sweep` / `dir` / `ensure-dir` / `relocate` / `gate`. `verify <slug>` backs planning's "Verify the write": four gating `CHECK:` lines — fence balance, table pipe-count uniformity, every step body inside `## Implementation steps` carrying a `Done when:`, and (v6.0.0, draft/unknown plans only) both `## Goal check` and `## Decision log` present (read via `mentor_plan_step_scan`, the one step-scan, so it can never disagree with `tick`/`query` about what a step is) — plus informational-only lines for Rev-note order, a stray ✅ on a non-step line, and an `###` heading inside the steps section. Exit 1 iff a gating check fails. Sole writer of `.state.json` (state, group, order, note, `deps`, `plan_sha256`, and `owner`/`owner_session` — the minting/re-owning worktree, stamped by `ensure-dir`/`init`/`relocate`); every write merges into the existing object, so keys it no longer writes survive. Derives effective state from the plan's ✅ ticks; `current` is group-aware and ownership-scoped to plans owned by this worktree (`--any` for a deliberate repo-wide read) — after a split it reports the whole owned group rather than whichever child finished last. `list --owners` adds an OWNER column for slug-reuse scans. `query` computes the repo-wide plans+deps+owner listing fresh on every call (see "Listing plans"). `dir` is the one repo-scoped `.mentor` path derivation — skills call it instead of hand-rolling `git-common-dir` snippets that drift. `relocate <src-plan-dir>` copies a plan from a DIFFERENT repo's `.mentor/plans/<slug>` into this one (run from the destination repo) and re-owns it here in one step — never deletes the source, and warns about repo-relative paths left stale under "Suggested first steps" and about the source repo's plan-gate no longer protecting edits made back there. `gate` is the one plan-gate marker status check for THIS worktree (`ARMED`/`STALE`/`ARMED_ELSEWHERE`/`RELEASED`, read-only; `--verbose` adds per-token fields, e.g. `owner_worktree=` on `ARMED` or one `elsewhere=` line per live sibling on `ARMED_ELSEWHERE`) — skills call it instead of re-deriving the marker path and 8h staleness window themselves. `sweep <pattern> [--roots plans\|repo] [--ignore-case]` is the one portable search over mentor's own state: it prints `SWEEP: roots=N files=N hits=N` **before** the hits and exits like grep — `0` hits found, `1` files read but nothing matched, `2` nothing was searched (plus an explicit `NOTHING-SEARCHED` line) or a usage error — so a zero result can be told apart from a search that never read a file. Root sets: `plans` (default) = the main repo's `.mentor/plans`, `repo` = the whole worktree minus `.git/`. It exists because `.mentor/` is gitignored and ignore rules apply only while **grep itself** walks: `find` does the walking here and grep only reads the list it is handed, so gitignored state is reached under GNU grep, BSD grep and ugrep alike. planning's Step 2 research sweep calls it. |
-| `hooks/retro-pr-body-check.sh` | Read-only CLI (not a hook): checks retro PR-body sections/order, banned words, `.mentor/` paths outside details, `#n`/`!n`, redaction and HTML comments; exits 1 with one line per failure. |
+| `hooks/retro-pr-body-check.sh` | Read-only CLI (not a hook): checks retro PR-body sections/order, banned words, `.mentor/` paths outside details, `#n`/`!n`, redaction and HTML comments; `--issue --title <t>` checks a mentor issue draft's shape instead ([mentor-issue.md](skills/retrospective/references/mentor-issue.md)); repeatable `--forbid <term>` fails on a project or person name; exits 1 with one line per failure. |
 
 Registered hooks: `PreToolUse` (Write|Edit|MultiEdit|NotebookEdit) → `plan-gate.sh`,
 `PostToolUse` (Write|Edit) → `plan-open.sh`, `UserPromptSubmit` → `prompt-advisories.sh`,
@@ -615,6 +615,28 @@ Knobs — set under `env` in `~/.claude/settings.json` (a shell `export` won't r
 | `MENTOR_PLAN_OPENER` | `auto` (default) · `vscode` · `chrome` · `system` |
 | `MENTOR_PLAN_VSCODE_BIN` | Force the VSCode CLI binary (default: auto-detect `code` / `cursor` / `windsurf` / …) |
 | `MENTOR_PLAN_OPEN=off` | Disable auto-open entirely |
+
+## Changes in v9.3.0
+
+Compatibility decision: **non-breaking minor: a retrospective feeds lessons about mentor itself back to
+mentor; no workflow-state or plan-format change.** Retro records saved under 9.2.0 resume unchanged, and
+the PR-body checker's existing invocation behaves as before.
+
+- **Mentor is never forked.** A lesson about mentor met in another repository no longer becomes a
+  workspace copy of a mentor skill. Inside mentor's own source checkout the retro PR may edit a playbook,
+  the principles catalog or a skill, or add a playbook (following `playbooks.md` → **Adding a playbook**).
+- **An altitude bar first.** A lesson is promoted into mentor only when, stripped of project nouns, it
+  still changes a decision in most sessions of its kind, and 2+ reviewers agree or a mentor rule visibly
+  failed. It goes to the highest home that fits: principle, playbook, new playbook or skill section.
+- **One maintainer-first issue, filed only on a yes.** Elsewhere, and for any capability mentor would have
+  to ship as machinery, the retro drafts one issue
+  ([mentor-issue.md](skills/retrospective/references/mentor-issue.md)): problem first, mentor's current
+  text quoted, proposed wording, and a Done when per entry, with no session quotes. After the report it
+  asks once whether to file it in mentor's public repo; Keep it, a headless run or a failed grade files
+  nothing and prints the body instead.
+- **Checked before it is public.** `retro-pr-body-check.sh` gains `--issue --title` for the issue shape and
+  a repeatable `--forbid` for project and person names; each host adapter documents how to find mentor's
+  repo.
 
 ## Changes in v9.2.0
 

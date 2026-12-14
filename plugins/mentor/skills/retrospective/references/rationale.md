@@ -61,7 +61,7 @@ three lens prompts and the synthesizer in this directory are ported from pstack'
   reviewer carried an "Examples of the pattern" list and its synthesizer carried Drop/
   Keep example lists; those were trimmed here to keep each prompt lean and host-neutral,
   since the concrete examples were Cursor-specific and drifted fast. The filters and
-  the three finding shapes carry the judgment the examples used to illustrate; restore
+  the finding shapes carry the judgment the examples used to illustrate; restore
   two or three short, host-neutral examples in a prompt only where they sharpen a
   judgment call that the rule alone leaves ambiguous.
 
@@ -156,3 +156,51 @@ The NOT-for line in the retrospective skill's description splits mentor retro fr
 mentor retro covers **one** requested session end to end, with PR review, on both hosts,
 and reads the plan and decision log. loom covers batches across sessions, uses a ledger,
 runs headless, and is Claude Code only. Mentor installs without loom.
+
+## Why mentor lessons go upstream
+
+**The fork problem.** Before v9.3.0 a lesson about a mentor skill, met in any other
+repository, followed the general rule for installed plugins: copy the skill into the
+workspace and edit the copy. For mentor that rule did harm twice over. The copy forked
+mentor in that one workspace and drifted from every later release, and playbooks and the
+principles catalog are references inside `planning`, so they could not be copied at all;
+those lessons were simply lost. A lesson that needed new machinery fared no better: the
+README asks for "prose plus a proposal for the user", but nothing carried the proposal to
+the people who could build it.
+
+**The altitude bar.** A change to mentor reaches every mentor user, so the bar is higher
+than for a workspace skill. "Generalizes" is tested by restating the lesson with every
+project noun removed: if it still changes a decision in most sessions of that kind of
+goal, it is about mentor; if it falls apart, it is about the project. "Backing" asks for
+either agreement between reviewers, the same convergence signal the synthesizer already
+trusts, or a mentor rule that visibly failed, which is evidence by itself. A new playbook
+gets its own single-session bar, because a retro sees one session and cannot count
+recurrences: a plan that ran with no fitting playbook and re-derived two or more of a
+playbook's six sections is the shape of a missing playbook. Counting across sessions is
+batch harvesting, which belongs to loom.
+
+**Why an issue, and why only on a yes.** Mentor's marketplace repository is public.
+Everything in the issue is published the moment it is filed and may be indexed even after
+deletion, so the issue never quotes the session, paraphrases it in generic words, and
+passes a checker that fails on emails, keys, IPs, home paths and the project and person
+names the retro passes in. Filing is an outward act on someone else's repository, so the
+retro's go-ahead (commit, push its branch, open its PR) does not stretch to it; the user
+sees the exact title and body and says yes first. A headless run has no one to say yes,
+so it never files.
+
+**Why the maintainer-first shape.** The PR body is written for a reviewer who has the
+diff. The issue's reader has neither the diff nor the session and must decide where the
+change belongs, so each entry states the problem before the proposal, quotes what mentor
+says today with its verdict (missing, did not fire, followed and wrong), and ends with a
+check. That makes each entry a ready input to `/mentor:plan`.
+
+**Why a mode on the existing checker.** A probe showed the PR checker rejects any issue
+body: a capability-gap-only issue has no `## Changes`, and mentor's own vocabulary hits
+the PR's banned words. The charter forbids a new script for a lesson, so the
+existing read-only CLI gained `--issue`, `--title` and `--forbid`, approved through a plan
+like the other sanctioned machinery.
+
+**Why there is no later path.** A finished retro is marked `implemented` and is never
+resumed, and the report never shows `.mentor/` paths. A "file it later" command would
+need new state to find the draft again. Printing the full title and body in the report
+gives the user everything they need to file it by hand, at no cost in machinery.

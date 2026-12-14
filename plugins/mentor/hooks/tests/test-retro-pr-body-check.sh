@@ -264,5 +264,137 @@ chk 'collapsed private IP still fails' fails "$body"
 chk 'missing body refuses' fails "$ROOT/missing.md"
 chk 'missing argument refuses' fails
 chk 'extra argument refuses' fails "$body" "$body"
+echo '== Mentor issue mode (--issue) =='
+issue="$ROOT/issue.md"
+title='retro: playbook: deployment — rehearse the rollback first'
+good_issue() { cat > "$issue" <<'EOF'
+Mentor 9.3.0 on Claude Code · deployment · mentor parts used: planning, deployment playbook · session coverage: full
+Drafted by a mentor retro, filed with the user's approval.
+
+## 1. Rehearse the rollback before a live schema migration
+
+- **Kind:** playbook: deployment
+- **What the user wanted:** roll out a schema change to a live database.
+- **What happened:** the migration ran with no rollback attempt first; recovery took a manual restore.
+- **What mentor says today:** `skills/planning/references/playbooks/deployment.md` → 1. Research directives: "Capture the pre-change state" — missing
+- **Why it is not a one-off:** any live schema migration needs a tried way back; backing: 3 of 3 reviewers
+- **Why this home:** too narrow for a principle, broader than one project.
+- **Proposed wording:**
+  > 1. Research directives: before a live schema migration, run its rollback on a copy.
+- **Done when:** "migrate the orders table in production" → the plan rehearses the rollback first.
+EOF
+}
+gap_issue() { cat > "$issue" <<'EOF'
+Mentor 9.3.0 on Codex · software change · mentor parts used: planning · session coverage: partial
+Drafted by a mentor retro, filed with the user's approval.
+
+## 1. Pause a run when a delegate reports a stop word
+
+- **Kind:** capability gap
+- **What the user wanted:** stop the run when a worker hit a stop condition.
+- **What happened:** the worker wrote "stop"; the run kept going for two more steps.
+- **What mentor says today:** `skills/planning/SKILL.md` → After Proceed: "or a stop word" — did not fire
+- **Why it is not a one-off:** a stop word inside delegated output never reaches the parent; backing: a mentor rule failed
+- **Why prose cannot do it:** the parent reads a worker's output only when it chooses to.
+- **Smallest mechanism (suggestion):** a hook that scans returning output for stop words.
+- **Until then:** read each delegate's last lines before the next step.
+- **Done when:** a delegate returns "stop: data looks wrong" → the run pauses.
+EOF
+}
+mutate_issue() {
+  python3 - "$issue" "$1" "$2" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+assert sys.argv[2] in text, "test mutation did not match the fixture"
+path.write_text(text.replace(sys.argv[2], sys.argv[3], 1))
+PY
+}
+run_issue() { run --issue --title "$title" "$@" "$issue"; }
+issue_fails_with() { # <expected line> [extra args...]
+  local want="$1"; shift
+  ! run_issue "$@" && grep -qF -- "$want" "$ROOT/out"
+}
+good_issue; chk 'playbook-edit issue passes' run_issue
+gap_issue; chk 'capability-gap issue passes' run_issue
+good_issue; mutate_issue '- **Kind:** playbook: deployment' '- **Kind:** new playbook: data-backfill'
+chk 'new-playbook issue passes' run_issue
+good_issue; mutate_issue 'missing' 'did not fire'
+mutate_issue 'Capture the pre-change state"' 'Leftovers are saved under `.mentor/plans/<slug>/`; Accepted rows"'
+mutate_issue 'run its rollback on a copy.' 'run its rollback on a copy; never only an Accepted row in `.mentor/plans/<slug>/plan.md`.'
+chk 'run words and .mentor/ inside quoted mentor text pass' run_issue
+
+good_issue; python3 - "$issue" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+path.write_text("\n".join(l for l in path.read_text().splitlines() if not l.startswith("- **Done when:**")) + "\n")
+PY
+chk 'entry missing Done when fails' issue_fails_with 'entry 1: missing Done when'
+gap_issue; mutate_issue '- **Why prose cannot do it:** the parent reads a worker'"'"'s output only when it chooses to.
+' ''
+chk 'gap entry missing Why prose cannot do it fails' issue_fails_with 'entry 1: missing Why prose cannot do it'
+gap_issue; mutate_issue '- **Until then:**' '- **Why this home:**'
+chk 'gap entry with a non-gap field fails' issue_fails_with 'entry 1: unexpected Why this home'
+good_issue; printf '\n```bash\nmentor run\n```\n' >> "$issue"
+chk 'fenced block fails' issue_fails_with 'fences: code fences are not allowed'
+good_issue; mutate_issue 'manual restore.' 'manual restore from /Users/person/backups.'
+chk 'named home path fails' issue_fails_with 'redaction: replace named home paths'
+good_issue; mutate_issue 'manual restore.' 'manual restore in billing-api.'
+chk 'forbidden repo name fails' issue_fails_with 'forbid: "billing-api" appears' --forbid billing-api
+good_issue; chk 'forbidden repo name absent passes' run_issue --forbid billing-api
+good_issue; mutate_issue 'manual restore.' 'manual restore by Example.'
+chk 'lone word of a forbidden name fails' issue_fails_with 'forbid: "Example" appears' --forbid 'Jane Example'
+good_issue; mutate_issue 'manual restore.' 'manual restore, for example.'
+chk 'a forbidden name word in lowercase prose passes' run_issue --forbid 'Jane Example'
+good_issue; mutate_issue 'manual restore.' 'manual restore of the docs.'
+chk 'short forbidden repo name fails as a whole word' issue_fails_with 'forbid: "docs" appears' --forbid docs
+good_issue; mutate_issue 'manual restore.' 'manual restore of a docstring.'
+chk 'short forbidden repo name inside a word passes' run_issue --forbid docs
+good_issue; title='retro: playbook: deployment — rehearse it for zebracorp'
+chk 'forbidden term only in the title fails' issue_fails_with 'forbid: "zebracorp" appears' --forbid zebracorp
+title='retro: playbook: deployment — rehearse the rollback first'
+good_issue; mutate_issue 'manual restore.' 'manual restore; person@example.com saw it.'
+chk 'email in an issue fails' issue_fails_with 'redaction: email address found'
+good_issue; mutate_issue 'manual restore.' 'manual restore on 10.1.2.3.'
+chk 'IP in an issue fails' issue_fails_with 'redaction: IP address found'
+good_issue; mutate_issue 'roll out a schema change' 'roll out the Accepted schema change'
+chk 'run word outside quoted mentor text fails' issue_fails_with 'visible words: remove retro run words'
+good_issue; mutate_issue 'manual restore.' 'manual restore (see `.mentor/plans/retro-x/`).'
+chk '.mentor/ path outside quoted mentor text fails' issue_fails_with 'visible paths: .mentor/ paths stay out'
+good_issue; mutate_issue 'playbook: deployment' 'playbook'
+chk 'invalid Kind fails' issue_fails_with 'entry 1: Kind must be'
+good_issue; mutate_issue '## 1.' '## 2.'
+chk 'entries numbered out of order fail' issue_fails_with 'sections: number the entries 1, 2, 3 in order'
+good_issue; printf '\n### Notes\n\n- extra\n' >> "$issue"
+chk 'a heading that is not an entry fails' issue_fails_with 'sections: only ## <n>. <what mentor should do> entries are allowed'
+good_issue; mutate_issue 'Drafted by a mentor retro' 'Written by a retro'
+chk 'missing Drafted by line fails' issue_fails_with 'opening: use the Mentor <version> on <host> header line'
+good_issue; mutate_issue ' — missing' ''
+chk 'What mentor says today without a verdict fails' issue_fails_with 'entry 1: What mentor says today must be'
+good_issue; mutate_issue '; backing: 3 of 3 reviewers' ''
+chk 'missing backing fails' issue_fails_with 'entry 1: Why it is not a one-off must end with backing'
+good_issue; mutate_issue '  > 1. Research' '  1. Research'
+chk 'Proposed wording that is not a blockquote fails' issue_fails_with 'entry 1: Proposed wording must be a blockquote'
+good_issue; mutate_issue ' → the plan rehearses' ', the plan rehearses'
+chk 'Done when without an arrow fails' issue_fails_with 'entry 1: Done when must read'
+good_issue; mutate_issue 'manual restore.' "manual restore $(printf 'word %.0s' $(seq 1 60))."
+chk 'a field over 60 words fails' issue_fails_with 'entry 1: What happened exceeds 60 words'
+good_issue; printf '\n<details><summary>Review notes</summary>\n\n- x\n\n</details>\n' >> "$issue"
+chk 'collapsed block in an issue fails' issue_fails_with 'details: a mentor issue has no collapsed block'
+good_issue; title='rehearse the rollback first'
+chk 'title without the retro prefix fails' issue_fails_with 'title: use retro: <kind>'
+title='retro: playbook: deployment — rehearse the rollback first'
+good; cp "$body" "$issue"
+chk 'a PR body in issue mode fails' issue_fails_with 'opening: use the Mentor <version> on <host> header line'
+good_issue; chk 'an issue body in PR mode fails' sh -c '! HOME="$1" bash "$2" "$3" >/dev/null 2>&1' _ "$SANDBOX" "$CHECK" "$issue"
+good_issue; chk '--issue without --title refuses' fails --issue "$issue"
+good; chk '--title without --issue refuses' fails --title "$title" "$body"
+good; chk 'empty --forbid refuses' fails --forbid '' "$body"
+good; chk 'unknown option refuses' fails --nope "$body"
+good; chk 'PR mode honours --forbid' fails --forbid billing "$body"
+good; chk 'PR mode without the forbidden term passes' run --forbid billing-api "$body"
+
 echo "RESULT: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = "0" ]

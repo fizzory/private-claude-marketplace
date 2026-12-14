@@ -15,7 +15,8 @@ Running this command is the user's go-ahead to commit the retro's own changes,
 push `retro/<slug>` and open the PR/MR; do not ask, offer a button, or wait for a yes
 before any of them. A destination constitution that requires approval for one of
 them still wins: keep that repository local, unasked, per the retrospective skill's
-**Go-ahead**.
+**Go-ahead**. The go-ahead does not cover the mentor issue: the skill files it in
+mentor's marketplace repo only on the user's explicit yes after the report.
 
 Do these in order:
 

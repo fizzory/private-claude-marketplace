@@ -18,7 +18,7 @@ the reviewer needs the behaviour and the session reason before the supporting ev
 
 ## Not in this PR
 
-- <what, ≤20 words> → <link to the sibling PR, or `~/<path>` (kept local), or `/mentor:constitution`, or `AGENTS.md` → <Plugin> core concept, or <tool> config>
+- <what, ≤20 words> → <link to the sibling PR, or `~/<path>` (kept local), or `/mentor:constitution`, or `AGENTS.md` → <Plugin> core concept, or <tool> config, or proposed to mentor's maintainers as an issue>
 
 <details><summary>Review notes</summary>
 
@@ -48,6 +48,7 @@ the reviewer needs the behaviour and the session reason before the supporting ev
    - links to the sibling PRs (one PR per repo; each links the others);
    - edits kept outside any repo, written as `~/…`;
    - proposals the retro never applies, each pointing where the human can make it: constitution → `/mentor:constitution`, core concept → `AGENTS.md` → <Plugin> core concept, another tool's settings → that tool's config.
+   - a lesson for mentor itself, written as "proposed to mentor's maintainers as an issue", without a link: the issue is offered after the report, so it does not exist when the PR opens.
 8. **Title:**
    - ≤72 characters, no trailing period, no ids or paths.
    - Shape: `<prefix><top behaviour change, lowercase imperative>`, plus ` (+N more)` when there are other changes.

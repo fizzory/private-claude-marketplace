@@ -157,3 +157,33 @@ the raw file's head and tail, not from the digest.
 A digest run is a pass only when jq's **stderr is empty** — jq's exit status reflects only
 its last input line, so a filter error on an earlier line exits 0 while silently dropping
 that line. Check `jq … 2>err; [ ! -s err ]`, never the exit code alone.
+
+### Mentor issue repo
+
+The retrospective's mentor issue draft (Deliver step 8) needs mentor's marketplace repo
+and installed version. Take the plugin root from the path the skill resolved for
+`retro-pr-body-check.sh` (the folder holding `hooks/`): a document read with Read gets no
+`${CLAUDE_PLUGIN_ROOT}` substitution, and the Bash tool does not export it. An installed
+root is `<config>/plugins/cache/<marketplace>/mentor/<version>`, so the marketplace is the
+part above `mentor`; its source is in the host registry:
+
+```bash
+plugin_root="<the resolved mentor plugin root>"
+[ -f "$plugin_root/plugin.json" ] || { echo "mentor plugin root unresolved" >&2; exit 1; }
+version="$(jq -r .version "$plugin_root/plugin.json")"
+marketplace="$(basename "$(dirname "$(dirname "$plugin_root")")")"
+jq -r --arg m "$marketplace" '.[$m].source
+  | if .source == "github" then .repo
+    elif .source == "git" then .url
+    elif .source == "directory" then "dir:" + .path
+    else empty end' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/known_marketplaces.json"
+```
+
+- A `github` source is already `owner/repo`. A `git` URL (`git@github.com:owner/repo.git`
+  or `https://github.com/owner/repo.git`) becomes `owner/repo`. A `dir:<path>` source,
+  or a plugin root outside `plugins/cache/` (a development load), uses
+  `git -C <path> remote get-url origin`, then the same parsing.
+- Confirm with `gh repo view <owner/repo> --json nameWithOwner,visibility,hasIssuesEnabled`
+  and use its `nameWithOwner`, which follows renames and transfers.
+- Unresolvable: no registry entry, a host other than GitHub, `gh` missing or not signed
+  in, or issues disabled. Record the reason; the report prints the draft as not filed.

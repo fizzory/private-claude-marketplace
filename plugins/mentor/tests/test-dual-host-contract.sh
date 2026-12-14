@@ -116,6 +116,24 @@ assert "Codex follows the run in-thread" in retro_flow["fallback"]
 assert "one independent grader" in retro
 assert "Editing-only rationale" in retro
 assert "never co-loaded" in retro
+# Mentor lessons go upstream: never forked, drafted as one issue, filed only on a yes.
+assert "**Mentor is the exception: never fork it.**" in retro
+assert "only on the user's explicit yes after\nthe report" in retro
+assert "never covers the mentor issue" in retro
+assert "A headless run never asks and never files." in retro
+for variant in ("Mentor issue proposed", "Mentor issue filed", "Mentor issue not filed (body below)", "Zero changes, mentor issue only"):
+    assert f"| {variant} |" in retro, variant
+synthesizer = (retro_skill / "references" / "synthesizer.md").read_text()
+for declaration in ("- **Altitude (every finding routed to mentor):**", "**New playbook from one session.**", "**mentor was used**", "### Mentor proposals", "`leftover: mentor-gap`", "| altitude`"):
+    assert declaration in synthesizer, declaration
+for lens in ("lens-judgment", "lens-tooling", "lens-divergent"):
+    lens_text = (retro_skill / "references" / f"{lens}.md").read_text()
+    assert "Four finding shapes are valid:" in lens_text and "`new mentor playbook: <name>`" in lens_text, lens
+mentor_issue = (retro_skill / "references" / "mentor-issue.md").read_text()
+for declaration in ("**Never quote the session.**", "**Do quote mentor's own text**", "--issue", "--forbid"):
+    assert declaration in mentor_issue, declaration
+assert "only on the user's explicit yes" in retro_flow["fallback"]
+assert "## Adding a playbook" in (references / "playbooks.md").read_text()
 
 investigation = (playbooks / "investigation.md").read_text()
 for declaration in ("read-only", "Cite every claim", "**measured**", "**inferred**", "**guess**", "Ship nothing."):
@@ -134,11 +152,11 @@ for declaration in ("**Zero downtime**", "**Backward compatible**", "**Zero user
 for exclusion in ("fix to a deploy script",):
     assert exclusion in index_text, exclusion
 
-resources = ("evidence-graph", "lens-judgment", "lens-tooling", "lens-divergent", "synthesizer", "rationale", "pr-body")
+resources = ("evidence-graph", "lens-judgment", "lens-tooling", "lens-divergent", "synthesizer", "rationale", "pr-body", "mentor-issue")
 for name in resources:
     resource = retro_skill / "references" / f"{name}.md"
     assert resource.is_file(), resource
-    if name not in ("evidence-graph", "rationale", "pr-body"):
+    if name not in ("evidence-graph", "rationale", "pr-body", "mentor-issue"):
         assert "Open this brief with the plan-level Goal: line verbatim" in resource.read_text(), resource
     if name != "rationale":
         assert f"references/{name}.md" in retro, name
@@ -192,6 +210,7 @@ command = (root / "commands" / "retro.md").read_text()
 assert "the user's go-ahead to commit" in command
 assert 'Skill({"skill": "mentor:retrospective"})' in command
 assert 'mentor:planning' not in command
+assert "The go-ahead does not cover the mentor issue" in command
 
 for host in ("claude", "codex"):
     adapter = (root / "adapters" / host / "README.md").read_text()

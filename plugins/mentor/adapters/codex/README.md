@@ -134,3 +134,30 @@ A digest run is a pass only when jq's **stderr is empty** — jq's exit status r
 its last input line, so a filter error on an earlier line (for example a rollout whose
 `source` is a plain string) exits 0 while silently dropping that line. Check
 `jq … 2>err; [ ! -s err ]`, never the exit code alone.
+
+### Mentor issue repo
+
+The retrospective's mentor issue draft (Deliver step 8) needs mentor's marketplace repo
+and installed version. On Codex an installed plugin root is
+`~/.codex/plugins/cache/<marketplace>/mentor/<version>`: the version is the last path
+part and the marketplace the part above `mentor`. Its source is the `source` key of
+`[marketplaces.<marketplace>]` in `${CODEX_HOME:-$HOME/.codex}/config.toml` (a git URL
+when `source_type = "git"`):
+
+```bash
+python3 - "${CODEX_HOME:-$HOME/.codex}/config.toml" "<marketplace>" <<'PY'
+import sys, tomllib
+with open(sys.argv[1], "rb") as handle:
+    print(tomllib.load(handle).get("marketplaces", {}).get(sys.argv[2], {}).get("source", ""))
+PY
+```
+
+- A git URL (`git@github.com:owner/repo.git` or `https://github.com/owner/repo.git`)
+  becomes `owner/repo`. A local directory source, or a plugin root outside
+  `plugins/cache/`, uses `git -C <path> remote get-url origin`, then the same parsing.
+- Confirm with `gh repo view <owner/repo> --json nameWithOwner,visibility,hasIssuesEnabled`
+  and use its `nameWithOwner`, which follows renames and transfers.
+- Unresolvable: no `[marketplaces.<name>]` entry, a lookup that fails (`tomllib` needs
+  Python 3.11+), a host other than GitHub, `gh` missing or not signed in, or issues
+  disabled. Record the reason; the report prints the draft as
+  not filed.

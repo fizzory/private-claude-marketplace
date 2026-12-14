@@ -32,3 +32,25 @@ playbook-retrospective
 
 Both aliases work in either format. Resolve them through the current index and
 leave old plans unchanged, so moving a playbook does not invalidate prior approval.
+
+## Adding a playbook
+
+Follow this list when adding a playbook, whether a human or a retrospective adds it, so
+no site that names the playbooks goes stale (paths are from the plugin root):
+
+- `skills/planning/references/playbooks/<name>.md`: opens with "Overlay a mentor plan
+  run loads when …", carries `## Host portability`, and has the six numbered sections
+  (1. Research directives, 2. Definition of done, 3. Extra always-pause items, 4. Deliver
+  mode, 5. Evidence kinds, 6. Run rules).
+- Its row in the index table above, linking `playbooks/<name>.md`.
+- `capabilities.json` → the planning workflow's `fallback` names it; run
+  `scripts/marketplace sync` so `marketplace/support-matrix.md` follows.
+- `README.md` → the reference table row, and every prose list of the playbooks.
+- `adapters/claude/README.md` and `adapters/codex/README.md` link its file.
+- `tests/test-dual-host-contract.sh` → `new_playbook_names`, plus its declarations if it
+  has rules other text depends on.
+- `evals/harness.py` → the `PLAYBOOKS` names and the selection prompt's list;
+  `evals/README.md` → the playbook count and list.
+
+`scripts/verify-plugin-edits mentor` fails when the index, the files, `capabilities.json`,
+the README table or the adapters disagree; check the eval lists by hand.

@@ -57,6 +57,9 @@ so the chat carries exactly two messages:
    skill exists to remove; the record already holds the progress. Speak mid-run only when
    something blocks and only the user can unblock it.
 
+When the retro drafted a mentor issue, one question follows the report in the same turn
+(**5. Offer the mentor issue**); it is part of the report, not a third update.
+
 Report template (a fictional example; keep the shape and replace the content):
 
 ```markdown
@@ -95,7 +98,8 @@ Rules for the report:
   ("steps", or "verifier" in a retro of a mentor session), because that is content.
 - **No `.mentor/` path anywhere in the report**, lesson and change lines included: the
   record and the PR body draft are the reviewer's, not the user's. Name a kept-local file
-  by its `~/…` path.
+  by its `~/…` path. A printed mentor issue body is the one exception: it may quote
+  mentor's own text, which can name `.mentor/` paths.
 
 Variants of the "What changed" block and the report:
 
@@ -109,6 +113,10 @@ Variants of the "What changed" block and the report:
 | Failed check | "Needs you" item 1: "The final check failed: <what>. The PR is open for review but not ready." |
 | Partial coverage | one line under the title, e.g. "Read 3 of 4 parts; one worker's log was unreadable." |
 | Paused (stop word, or an always-pause item) | one line saying why it paused and what resumes it |
+| Mentor issue proposed | the report ends with `Proposed to mentor — <owner/repo> (<visibility>)`, the title, then the body; the question follows |
+| Mentor issue filed | after **File it**, one line: `Filed for mentor's maintainers: <issue url>` |
+| Mentor issue not filed (body below) | headless, a failed check or grade, or no repo, `gh` or issues: `Proposed to mentor — not filed (<reason>)`, the title and the full body, for the user to file by hand. After **Keep it**, send nothing more: the block the report already printed is the user's copy |
+| Zero changes, mentor issue only | "No skill changes this time." plus the lessons, then the proposed-to-mentor block |
 
 ## Entry
 
@@ -191,8 +199,8 @@ moment it lands, and on restart skips any phase whose evidence file already exis
    (serially in-thread, labelled `self-graded`, when the host has none). Wait for them in
    the foreground. Save each verbatim to `evidence/lens-<name>.md`.
 3. Run [references/synthesizer.md](references/synthesizer.md) and save its return
-   verbatim to `evidence/synthesis.md` (Coverage, Accepted, Rejected, Backlog,
-   Leftovers). Fill `## Session`, `## Lessons` and `## Changes` from it.
+   verbatim to `evidence/synthesis.md` (every block under its **Output** heading,
+   **Mentor proposals** included). Fill `## Session`, `## Lessons` and `## Changes` from it.
 
 Decide reversible choices from evidence, or through a decision-maker (planning's
 [Role resolution](../planning/SKILL.md#decision-maker)), and log each one, marked
@@ -203,8 +211,10 @@ Decide reversible choices from evidence, or through a decision-maker (planning's
 Record the destination baselines (Deliver step 1) **before** the first edit. Then apply
 each Accepted row. Follow the destination's skill-storage convention
 (**Where outputs land**), and run skill-creator's `quick_validate.py` on each new or
-edited skill as you go. With no Accepted rows, apply nothing and go straight to the
-report. Never invent a change.
+edited skill as you go. With no Accepted rows, apply nothing. When the synthesis has **Mentor proposals**, still
+run Deliver step 8 and **4. Grade once** before the report; otherwise go straight to the
+report. Never invent a change. A row whose Destination is `mentor issue` is not applied: Deliver
+step 8 drafts it.
 
 ## 3. Deliver: one PR/MR per repository
 
@@ -255,6 +265,15 @@ tail. This skill is never co-loaded with planning's software-change playbook.
 7. **Persist as you go.** Save each root, baseline, owned paths, delivery worktree,
    branch, commit, PR URL, body file and outcome in `evidence/delivery.json` as soon as
    it is known.
+8. **Mentor issue draft.** When the synthesis has **Mentor proposals**, write
+   `evidence/mentor-issue.md` and its title from them per
+   [references/mentor-issue.md](references/mentor-issue.md), and run its `--issue` check
+   with a `--forbid` for each destination repo basename, remote owner and
+   `git config user.name`; fix only the draft. Resolve mentor's marketplace repo as your
+   host adapter's **Mentor issue repo** describes
+   ([Claude Code](../../adapters/claude/README.md), [Codex](../../adapters/codex/README.md)),
+   confirmation included. Save `mentor_issue` (title, repo, visibility, check result, or the reason it is
+   unavailable) in `evidence/delivery.json`. Never file it here.
 
 **Go-ahead.** Running a retro is the user's go-ahead to commit its isolated changes, push a
 new `retro/<slug>` branch and open the PR/MR. Do not ask, offer a button, or wait for a
@@ -262,7 +281,9 @@ yes. PR review replaces plan approval, never a destination constitution's Always
 item: when one blocks delivery, keep that repository local under **Needs your call** and
 continue with the others. Never merge, enable auto-merge, or invoke `mentor:merging`,
 even under a constitution merge grant: a human owns the merge. Never force-push or push to
-a protected or base branch. Stop words ("stop", "pause", "wait") pause the run.
+a protected or base branch. Stop words ("stop", "pause", "wait") pause the run. The
+go-ahead never covers the mentor issue: it is filed only on the user's explicit yes after
+the report.
 
 Lessons that contradict a plugin core concept, change a constitution, or change another
 tool's config (e.g. agt roles) are never applied and never paused on. They go to the
@@ -280,6 +301,9 @@ Done review's proposals and to "Not in this PR".
 - Every repository with delivery available has an open, confirmed PR/MR whose body
   passes `retro-pr-body-check.sh`.
 - Every other change is reported as kept local, with its reason.
+- Every promoted mentor row is applied in a PR to mentor's own repository, kept local
+  there with its reason, or present in `evidence/mentor-issue.md`, and that draft passes
+  `retro-pr-body-check.sh --issue --title … --forbid …`.
 
 After delivery and the Done review, dispatch **one independent grader**, a fresh
 subagent that did not build the work, in the foreground. It grades every check above
@@ -296,6 +320,31 @@ serially and label it `self-graded`.
   re-grade once with a fresh grader.
 - **Second FAIL**: `plan-state.sh set <slug> failed --note "<check>"`, remove the run
   marker, and report the failed check under "Needs you". Never weaken the check to pass.
+  A failed grade offers no mentor issue question; the report prints the draft as not
+  filed.
+
+## 5. Offer the mentor issue
+
+Only after the report, in the same turn, and only when the run is not headless, the draft
+passed its check, the grade passed, the repo resolved and `gh` can create issues there. Otherwise the report
+already printed the draft as not filed, with the reason.
+
+1. **Look for duplicates.** `gh issue list -R <repo> --search "<title words>" --state open
+   --limit 5`. Name any likely duplicate in the question.
+2. **Ask once.** "File the issue above in mentor's public repo `<owner/repo>`?" (name its
+   real visibility when it is not public), with two options: **File it** and **Keep it**.
+   The report already shows the exact title and body. With no question UI, ask in prose
+   and wait. A headless run never asks and never files.
+3. **File it** (an explicit yes only): `gh issue create -R <repo> --title "<title>"
+   --body-file <draft> --label enhancement`, then confirm it with `gh issue view <url>
+   --json url,state`. Log a row, save the URL in `evidence/delivery.json`, and send the
+   one-line "Mentor issue filed" variant.
+4. **Keep it**, or no answer: file nothing. The printed title and body are the user's
+   copy; there is no later "file it" path, because a finished retro is not resumed.
+
+Why the issue sits outside the go-ahead, and why it is drafted rather than filed by
+default: [references/rationale.md](references/rationale.md) → **Why mentor lessons go
+upstream**.
 
 ## Resuming a saved retro
 
@@ -324,6 +373,11 @@ is resumed, not restarted:
   promised: report it as a proposal with the path to verify.
 - **Installed plugin skills are copied to the workspace and the copy is edited.** Never
   edit a plugin cache in place.
+- **Mentor is the exception: never fork it.** A lesson routed to mentor (a mentor skill,
+  playbook or principle) is applied only in mentor's own source checkout, under that
+  repo's gates, and a new playbook there follows `playbooks.md` → **Adding a playbook**.
+  Anywhere else, and for every capability gap, it goes to the mentor issue draft
+  (Deliver step 8). Other plugins' skills keep the copy rule above.
 - Inside this marketplace repo, edit `plugins/*/skills/` directly, under the repo gates.
 
 ## Boundary

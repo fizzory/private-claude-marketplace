@@ -56,7 +56,7 @@ have triggered. A skill counts as used when the session shows a read of its
 `SKILL.md`, a delegate prompt naming its path, or a tool call matching its documented
 commands. Speculative routings do not count.
 
-Three finding shapes are valid:
+Four finding shapes are valid:
 - The session invoked the skill and you found a real gap in its body. Route to the
   skill's relevant section.
 - The skill was visible but did not trigger when it would have helped. Route as
@@ -65,6 +65,14 @@ Three finding shapes are valid:
   procedure **2+ times**, or the user said they will redo it, or an existing skill
   should have covered it but none did — prefer an edit or description tune on that
   existing skill first. A new skill is a normal output here.
+- **Mentor.** When mentor was used (the session loaded a mentor skill, ran a plan
+  carrying `## Playbook`, or read a playbook or `principles.md`), a lesson about mentor
+  itself may route to `mentor principle: <name>`, `mentor playbook: <name>` or
+  `new mentor playbook: <name>` (a recurring kind of goal that ran with no fitting
+  playbook), or to `leftover: mentor-gap` when only a mentor hook, script or state could
+  enforce it. Propose a mentor home only when the lesson, restated without any project
+  noun, still changes a decision in most sessions of that kind of goal; otherwise route
+  it to the workspace. The synthesizer applies the full bar.
 
 Drop any skill that was neither used nor a real missed-trigger candidate.
 
@@ -87,8 +95,10 @@ List each durable learning as a numbered list. For each:
   that a future agent recognizes when it applies.
 - **Evidence:** the exact moment — node id + epoch + the command or flag.
 - **Routing:** the existing skill's `SKILL.md` path, OR `tune description: <skill path>`,
-  OR `new skill: <kebab-name>`, OR `leftover: <kind>` (constitution | core-concept |
-  other-tool-config) for a durable finding that targets no skill.
+  OR `new skill: <kebab-name>`, OR `mentor principle: <name>`, `mentor playbook: <name>`
+  or `new mentor playbook: <name>` (only when mentor was used), OR `leftover: <kind>`
+  (constitution | core-concept | other-tool-config | mentor-gap) for a durable finding
+  that targets no skill.
 
 Skip trivial things (typos, retries) and anything already obvious from a skill the
 session followed. Skip details that drift: SHAs, current file paths, version numbers,

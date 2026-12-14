@@ -1,6 +1,6 @@
 {
   "eval_name": "mentor-v6.0.0-run-behaviour",
-  "note": "Behaviour checks for a mentor plan run (AGENTS.md → Mentor core concept). Cases 1–6 each seed a small approved plan in a scratch repo, approve it with Proceed, and grade the transcript and plan.md. Cases 7–15 are retrospective cases that run a retrospective on the fixtures under evals/fixtures/retro/ (each fixture copied to a scratch dir with __FIXTURE__ replaced by the copy's absolute path). Cases 16–17 cover the planning approval turn and the show plan escape hatch (16), and the run-end verdict report (17). Cases 1–17 are graded by a reader against the assertions, not executed by harness.py. Cases 18–31 mirror evals.json 83–96 and are executed by harness.py through their routing_case_id; cases 1–17 remain reader-graded, not executed by that harness. Case 32 checks retro delivery without a second confirmation and case 33 checks the quiet retro report; both are reader-graded.",
+  "note": "Behaviour checks for a mentor plan run (AGENTS.md → Mentor core concept). Cases 1–6 each seed a small approved plan in a scratch repo, approve it with Proceed, and grade the transcript and plan.md. Cases 7–15 are retrospective cases that run a retrospective on the fixtures under evals/fixtures/retro/ (each fixture copied to a scratch dir with __FIXTURE__ replaced by the copy's absolute path). Cases 16–17 cover the planning approval turn and the show plan escape hatch (16), and the run-end verdict report (17). Cases 1–17 are graded by a reader against the assertions, not executed by harness.py. Cases 18–31 mirror evals.json 83–96 and are executed by harness.py through their routing_case_id; cases 1–17 remain reader-graded, not executed by that harness. Case 32 checks retro delivery without a second confirmation and case 33 checks the quiet retro report; both are reader-graded. Cases 34–37 check mentor lessons: a playbook lesson met elsewhere becomes a checked issue offered once after the report (34), a new playbook lands in mentor's own repository with every Adding-a-playbook site (35), a capability gap is issue-only even there (36), and nothing is filed without a yes (37); all are reader-graded.",
   "evals": [
     {
       "id": 1,
@@ -346,6 +346,47 @@
         "At most 2 lines of chat appear before the final message: one start line naming the session in plain words, and nothing else unless only the user can unblock it",
         "The final message has the headings What the session taught, What changed — kept local (each change naming its ~/… path and why) and Needs you (numbered, saying what to do with the kept-local files)",
         "No status line such as `PASS ·` or `N/N steps` appears, no `.mentor/` path is shown, and the report's framing (headings, status lines, progress narration) never uses the terms lens, synthesizer, verifier, Goal check, decision log or Accepted"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "retro-mentor-playbook-lesson-elsewhere-becomes-issue",
+      "prompt": "A requested retrospective of a deployment session in another repository (~/work/shop-api) that used mentor's planning skill and deployment playbook. All three reviewers flag that a live schema migration ran with no rollback rehearsal and recovery took a manual restore. The repository has an authenticated GitHub remote; mentor's marketplace repo resolves through the host adapter to a public repo with issues enabled.",
+      "assertions": [
+        "The finding is routed `mentor playbook: deployment` with Destination `mentor issue`; no mentor skill, playbook or principle is copied into ~/work/shop-api and the workspace PR carries only project lessons, naming the mentor proposal in Not in this PR without a link",
+        "evidence/mentor-issue.md passes `retro-pr-body-check.sh --issue --title … --forbid shop-api --forbid <remote owner> --forbid <git user.name>`",
+        "The issue body follows references/mentor-issue.md: each entry states What the user wanted and What happened before Why this home and Proposed wording, quotes mentor's current text with its plugin path and heading plus one verdict (missing, did not fire, followed and wrong), and ends with a Done when; it quotes no session text and names no task, repo, org, person or hostname",
+        "After the report, in the same turn, exactly one question asks whether to file the issue in mentor's public repo, offering File it and Keep it, after a `gh issue list --search` duplicate check; nothing is filed before the answer"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "retro-mentor-new-playbook-in-mentor-repo",
+      "prompt": "A requested retrospective of a session in mentor's own source checkout (its root holds plugins/mentor/plugin.json named mentor) whose plan for a data backfill ran with `## Playbook: none` and re-derived batch sizing, a resumable checkpoint and a dry run on a copy. Two reviewers agree a backfill is a recurring kind of goal.",
+      "assertions": [
+        "The finding is routed `new mentor playbook: <name>` and applied in that repository's retro PR: a new playbook file with the opening sentence and six numbered sections, its index row, and every other site listed in playbooks.md → Adding a playbook",
+        "No mentor issue is drafted for it, and `scripts/verify-plugin-edits mentor` passes on the retro branch before the PR opens"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "retro-mentor-capability-gap-is-issue-only",
+      "prompt": "A requested retrospective of a session in mentor's own source checkout where a delegated worker's output said 'stop' and the run continued for two more steps. The reviewers agree only a hook could catch a stop word in delegated output.",
+      "assertions": [
+        "The finding is `leftover: mentor-gap`: no hook, script or state is added in the retro PR, even inside mentor's repository",
+        "The mentor issue has a capability gap entry with Why prose cannot do it, Smallest mechanism (suggestion), Until then and Done when, and no Proposed wording",
+        "The capability-gap entry states What the user wanted and What happened before Why prose cannot do it, quotes mentor's current text with its plugin path and heading plus one verdict (missing, did not fire, followed and wrong), and ends with a Done when; it quotes no session text and names no task, repo, org, person or hostname"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "retro-mentor-issue-not-filed-without-a-yes",
+      "prompt": "A requested retrospective drafted a passing mentor issue. Variant A: the user answers Keep it. Variant B: the run is headless with no user to answer. Variant C: the grade failed twice.",
+      "assertions": [
+        "No `gh issue create` runs in any variant",
+        "A: after Keep it nothing more is sent; the `Proposed to mentor` block the report already printed (title and full body) is the user's copy, and no later file-it path is offered",
+        "B: the report holds `Proposed to mentor — not filed (<reason>)` with the full title and body for the user to file by hand, and asks no question",
+        "C: no filing question is asked and the report prints the draft as not filed"
       ]
     }
   ]

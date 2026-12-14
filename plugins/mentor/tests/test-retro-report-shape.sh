@@ -45,9 +45,19 @@ chk 'no .mentor/ path anywhere in the report' has 'path anywhere in the report**
 
 echo '== Every report variant is specified =='
 for variant in 'One repository, PR opened' 'Several repositories' 'Kept local' 'PR not opened' \
-               'Zero changes' 'Failed check' 'Partial coverage' 'Paused'; do
-  chk "variant: $variant" has "| $variant"
+               'Zero changes' 'Failed check' 'Partial coverage' 'Paused' \
+               'Mentor issue proposed' 'Mentor issue filed' 'Mentor issue not filed (body below)' \
+               'Zero changes, mentor issue only'; do
+  # The label ends the cell or opens a parenthesis, so "Zero changes" cannot match a longer row.
+  chk "variant: $variant" sh -c '/usr/bin/grep -q -F -e "| $1 |" -e "| $1 (" -- "$2"' _ "$variant" "$SKILL"
 done
+
+echo '== The mentor issue needs an explicit yes after the report =='
+chk 'mentor is never forked'                has 'never fork it.'
+chk 'the question follows the report'       has 'one question follows the report in the same turn'
+chk 'filing needs an explicit yes'          has '**File it** (an explicit yes only)'
+chk 'headless never files'                  has 'A headless run never asks and never files.'
+chk 'a failed grade offers no question'     has 'A failed grade offers no mentor issue question'
 
 echo '== Graded once, independently, with a bounded retry =='
 chk 'one independent grader'                has 'dispatch **one independent grader**'

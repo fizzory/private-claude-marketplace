@@ -75,6 +75,9 @@ A change that contradicts it amends this section first.
 end, and delivers one PR/MR per repository touched, with unavailable delivery kept
 local and reported. The human's single review is the PR/MR; only a human merges it.
 Rules 1 (done is a check), 3 (decision log), and 5 (independent grader) apply unchanged.
+A lesson for mentor itself that the retro cannot deliver in mentor's own repository
+becomes one redacted issue draft, filed in mentor's marketplace repo only on the user's
+explicit yes after the report.
 
 ## Release safety
 

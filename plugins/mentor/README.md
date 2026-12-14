@@ -616,6 +616,22 @@ Knobs — set under `env` in `~/.claude/settings.json` (a shell `export` won't r
 | `MENTOR_PLAN_VSCODE_BIN` | Force the VSCode CLI binary (default: auto-detect `code` / `cursor` / `windsurf` / …) |
 | `MENTOR_PLAN_OPEN=off` | Disable auto-open entirely |
 
+## Changes in v9.2.0
+
+Compatibility decision: **non-breaking minor: software-change plans design new UI through
+`interface-design`; no workflow-state or plan-format change.** A plan approved under 9.1.0 picks up the
+rule on its next resume, for the steps it has not built yet.
+
+- **Design mode while building.** A step that builds a new UI surface (a screen, or a new dialog, form,
+  panel or state on an existing one) runs `interface-design` in design mode, whether or not the plan names
+  its principles. Existing UI a step changes is not redesigned; marketing or brand visuals, and plans or
+  constitutions with a different design direction, skip it.
+- **The approved UI still wins.** A previewed mockup or a use case's screen decides what it fixes, and design
+  mode fills only what it leaves open. An accessibility guard is the one exception, logged as its own
+  `review?: needed` row.
+- **Logged, and kept apart from the grade.** Each design pass is one decision-log row; its output stays out
+  of the verifier's brief. The self-explanation audit before a UI step's grade keeps its own condition.
+
 ## Changes in v9.1.0
 
 Compatibility decision: **non-breaking minor: previewing shows what changes on three layers; ids, comment

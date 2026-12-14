@@ -221,6 +221,42 @@ asked planning to prove the persona can reach the endpoint at all. Citing the si
 channel with `file:line` during research makes that a fact settled before the plan is
 written. Source: issue #11 item 2.
 
+## Software-change run rules — why new UI is designed through interface-design
+
+Until 2026-12-14 a plan step built its UI however its builder chose. `interface-design`
+ran only in audit mode, before the step's grade, and only when the plan asked for its
+principles. A plan that never named them got no design guidance, and one that did got a
+build first and the principles second, so the principles arrived as fixes or leftovers
+rather than as the design. The owner asked for plans to design new UI through design
+mode instead (2026-12-14).
+
+Five limits keep the rule inside a step's approved scope and in view:
+
+- **New surfaces only.** The skill defines design mode as a UI that does not exist yet.
+  Refactor mode reworks a whole existing surface to the principles, which is scope creep
+  inside a feature step.
+- **UI only.** Design mode's own scope rule lists routing, data, permissions and shared
+  components as *needs a plan*. Inside a run the approved plan already covers those, so the
+  step builds them, and only an item the plan does not cover goes through the audit
+  rule's fix-or-leftover triage.
+- **The approved UI wins.** A previewed mockup or a use case's screen is part of what the
+  human approved. If design mode overrode it, the run would ship a screen nobody approved,
+  and no log row would say so. An accessibility guard is the one exception (owner decision,
+  2026-12-14). `interface-design` ranks its guards above everything, and the mockup is
+  audited against the principles only when the plan asks for them. So an approved mockup
+  can break a guard, as the hover-only hint in previewing's rationale (**Why the
+  self-explanation audit runs on the mockup**) did. The guard wins, and each such change is
+  its own row.
+- **The audit keeps its own condition.** Design mode already audits and verifies its own
+  result. That output is the builder's evidence and cannot stand in for an independent
+  read (core concept rule 5), so a plan that makes the principles part of done still gets
+  the separate audit before the grade.
+- **The pass is logged, not briefed.** The rule applies the principles to UI the plan
+  never asked about, so each pass is one decision-log row the human can review afterwards
+  (core concept rule 3). Its self-check stays in that row rather than the verifier's brief.
+  The contract lists what a brief carries, and a grader handed the builder's verdict
+  tends to confirm it.
+
 ## Verifier contract — why there is an After-merge grade
 
 Every mentor grade used to end at the pre-merge PR grade, so everything after the merge

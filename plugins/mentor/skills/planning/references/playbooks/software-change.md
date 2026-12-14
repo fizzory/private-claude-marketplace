@@ -129,6 +129,26 @@ a feature-flag flip, a config or secret change, or a deploy: numbered **Before m
   plan's steps don't account for and that was clean before the pass; if such a path was
   already dirty, or a path the plan keeps imports or references it, leave it and log a
   `review?: needed` row. Log the pass itself as one decision-log row.
+- **Design new UI through `interface-design`**: when a step builds a UI surface that does
+  not exist yet (a new screen, or a new dialog, form, panel or state on an existing one),
+  its builder runs `Skill(skill="mentor:interface-design")` in design mode for that
+  surface. A delegated builder's brief says it runs inside an approved mentor run and
+  names the stack and the surfaces, plus any UI the approved plan already fixes (a
+  previewed mockup, a use case's screen). That UI wins on what it fixes and design mode
+  decides only what it leaves open, except that an `interface-design` accessibility guard
+  wins over it; each such change is its own `review?: needed` row. Skip it for marketing
+  or brand visuals, and where the plan or the constitution sets a different design
+  direction; existing UI a step changes is not redesigned, and the audit below covers it
+  when it applies. Design mode shapes the UI only: the step still builds the routing, data
+  and wiring its plan covers, and a *needs a plan* item outside that is handled like an
+  audit finding below. Log each design pass as one decision-log row whose evidence is its
+  output (files changed, the design decisions, items left unapplied, its verify rows and
+  Evidence); keep that output out of the verifier's brief, because it is the builder's own
+  claim, never a grade. A missing `modern-web-guidance` it reports is a `review?: needed`
+  row. The audit below still runs when its own condition holds. Designing to one principle
+  set while building gives each new surface the same structure, rather than whatever its
+  builder chose. (Why: `../rationale.md` → **Software-change run rules — why new UI is
+  designed through interface-design**.)
 - **Self-explanation audit before a UI step's grade**: when the plan's goal or
   constraints ask for a minimal-copy or self-explanatory UI, or any of `interface-design`'s
   principles, run

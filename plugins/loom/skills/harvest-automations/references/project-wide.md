@@ -153,11 +153,11 @@ For **each** session, in order:
 3. **Auto-scope** (auto mode): every artifact lands at **project scope** (`<repo>/.claude/...`,
    `<repo>/CLAUDE.md`, `<repo>/.mcp.json` per the catalog's per-type "On-disk location" tables) — project scope puts every
    auto-write inside the repo where `git diff` gives the user a free post-hoc review. Not a git repo →
-   **user** scope (same fallback as SKILL.md's edge cases). **Plugin scope is never auto-chosen**; an
+   **user** scope (same fallback as [`apply-and-edge-cases.md`](apply-and-edge-cases.md#edge-cases)). **Plugin scope is never auto-chosen**; an
    agent's `recommended_scope` of `user` or `plugin` is coerced to project and recorded in the report as
    a note ("agent suggested `<scope>` — move manually if wanted").
 
-4. **Apply** via **SKILL.md Step 5** mechanics — `test -e` create-vs-update, sibling scan, the three
+4. **Apply** via [`apply-and-edge-cases.md`](apply-and-edge-cases.md#step-5-apply) mechanics — `test -e` create-vs-update, sibling scan, the three
    merge strategies with backup + `jq empty` validate + restore, `<PLACEHOLDER>` secrets, frontmatter
    check — with **no confirmation**, under two auto-mode guards:
    - **No-op skip:** before any update, compute the effective change. A diff that adds nothing (or

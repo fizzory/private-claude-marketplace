@@ -31,6 +31,12 @@
           "Set up the always-pause list for this repo."
         ]
       }
+    },
+    "com.google.antigravity": {
+      "hooks": [
+        "./hooks.json"
+      ],
+      "logo": "assets/logo.png"
     }
   }
 }

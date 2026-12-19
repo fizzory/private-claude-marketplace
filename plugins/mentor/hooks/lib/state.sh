@@ -473,6 +473,20 @@ mentor_cwd() {
   return 0
 }
 
+# mentor_session_id — resolve the active host session/conversation id.
+# Explicit CLAUDE_CODE_SESSION_ID (even when set empty by a caller/test) wins so
+# ambient host variables never leak into an explicitly sessionless invocation.
+mentor_session_id() {
+  if [ "${CLAUDE_CODE_SESSION_ID+x}" = x ]; then
+    printf '%s' "$CLAUDE_CODE_SESSION_ID"
+  elif [ "${ANTIGRAVITY_CONVERSATION_ID+x}" = x ]; then
+    printf '%s' "$ANTIGRAVITY_CONVERSATION_ID"
+  elif [ "${CODEX_THREAD_ID+x}" = x ]; then
+    printf '%s' "$CODEX_THREAD_ID"
+  fi
+  return 0
+}
+
 # Context hooks can renew or consume run state. Reject ambiguous input before Bash
 # extracts the session ID, since command substitution strips trailing newlines.
 # Accept older payloads that omit event metadata.
@@ -1213,9 +1227,10 @@ mentor_host_state_base() {
   local dir
   if [ -n "${MENTOR_STATE_HOME:-}" ]; then echo "${MENTOR_STATE_HOME%/}"; return 0; fi
   case "${1:-}" in
-    claude) dir="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ;;
-    codex)  dir="${CODEX_HOME:-${HOME}/.codex}" ;;
-    *)      dir="${XDG_STATE_HOME:-${HOME}/.local/state}" ;;
+    claude)      dir="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ;;
+    codex)       dir="${CODEX_HOME:-${HOME}/.codex}" ;;
+    antigravity) dir="${GEMINI_CONFIG_DIR:-${HOME}/.gemini/config}" ;;
+    *)           dir="${XDG_STATE_HOME:-${HOME}/.local/state}" ;;
   esac
   echo "${dir%/}/mentor"
   return 0

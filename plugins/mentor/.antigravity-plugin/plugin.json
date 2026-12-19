@@ -1,0 +1,22 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "mentor",
+  "displayName": "Mentor",
+  "version": "9.3.0",
+  "description": "Plan-first agent workflow: approve a plan once, then mentor runs it to a verified done-check, pausing only for always-pause actions and logging every decision for review. Requested retros run without plan approval and open one PR/MR per repo for human review and merge.",
+  "author": {
+    "name": "NTBX"
+  },
+  "keywords": [
+    "planning",
+    "autonomy",
+    "verification",
+    "workflow"
+  ],
+  "suggestedPrompts": [
+    "Plan this and run it until it's done.",
+    "Grill this plan before I approve it.",
+    "Set up the always-pause list for this repo."
+  ],
+  "logo": "assets/logo.png"
+}

@@ -23,8 +23,9 @@ harness measures is measuring the real routing surface only because of that spli
 
 ```bash
 cd plugins/mentor/evals
-python3 harness.py claude "" 1  # <host> <model> <reps-per-query>; empty model uses host default
+python3 harness.py claude "" 1       # <host> <model> <reps-per-query>; empty model uses host default
 python3 harness.py codex gpt-5.6-sol 2
+python3 harness.py antigravity "" 1
 ```
 
 Needs the selected host CLI on PATH and its normal authentication. The 78 queries × reps run six

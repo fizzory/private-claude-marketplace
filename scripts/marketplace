@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate and verify the marketplace's Claude Code and Codex projections.
+"""Generate and verify the marketplace's Claude Code, Codex, and Antigravity projections.
 
 Canonical sources are marketplace/catalog.json, plugins/*/plugin.json, and
 plugins/*/capabilities.json. Generated manifests and catalog files must never
@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from datetime import date
@@ -20,6 +21,13 @@ from typing import Any
 
 
 PORTABLE_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+ANTIGRAVITY_SCHEMA = "https://antigravity.google/schemas/v1/plugin.json"
+HOSTS = ("claude", "codex", "antigravity")
+MULTI_HOST_TIERS = {"multi-core", "multi-enhanced", "dual-core", "dual-enhanced"}
+LOGO_EXTENSIONS = {".png", ".svg", ".jpg", ".jpeg", ".webp"}
+AGY_GROUPED_HOOK_EVENTS = {"PreToolUse", "PostToolUse"}
+AGY_FLAT_HOOK_EVENTS = {"SessionStart", "PreInvocation", "PostInvocation", "Stop"}
+AGY_HOOK_KEYS = {"enabled"} | AGY_GROUPED_HOOK_EVENTS | AGY_FLAT_HOOK_EVENTS
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 SEMVER_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$"
@@ -158,12 +166,96 @@ def load_sources(
             if not isinstance(hook_path, str) or not hook_path.startswith("./"):
                 raise MarketplaceError(f"{plugin_dir / 'plugin.json'} Codex hooks must be relative paths")
             resolve_repo_file(plugin_dir, hook_path, f"{plugin_dir / 'plugin.json'} Codex hook path")
+        agy_extension = plugin["extensions"]["com.google.antigravity"]
+        agy_hooks = agy_extension["hooks"]
+        if capabilities["hosts"]["antigravity"]["hooks"] != bool(agy_hooks):
+            raise MarketplaceError(
+                f"{plugin_dir / 'capabilities.json'} Antigravity hook support must match plugin.json"
+            )
+        if agy_hooks:
+            hook_path = agy_hooks[0]
+            if hook_path != "./hooks.json":
+                raise MarketplaceError(
+                    f"{plugin_dir / 'plugin.json'} Antigravity hook path must be ./hooks.json"
+                )
+            resolved_hooks = resolve_repo_file(
+                plugin_dir, hook_path, f"{plugin_dir / 'plugin.json'} Antigravity hook path"
+            )
+            validate_antigravity_hooks(resolved_hooks, plugin_dir)
+        elif (plugin_dir / "hooks.json").exists():
+            raise MarketplaceError(
+                f"{plugin_dir / 'hooks.json'} exists while capabilities.json disables Antigravity hooks"
+            )
+        agy_logo = agy_extension.get("logo")
+        if agy_logo is not None:
+            resolve_repo_file(plugin_dir, agy_logo, f"{plugin_dir / 'plugin.json'} Antigravity logo")
         if capabilities["hosts"]["claude"]["hooks"] and not (plugin_dir / "hooks" / "hooks.json").is_file():
             raise MarketplaceError(
                 f"{plugin_dir / 'capabilities.json'} enables Claude hooks but hooks/hooks.json is missing"
             )
         sources.append((entry, plugin, capabilities))
     return catalog, sources
+
+
+def validate_antigravity_hooks(path: Path, plugin_dir: Path) -> None:
+    hooks_doc = read_json(path)
+    if not hooks_doc:
+        raise MarketplaceError(f"{path} must declare at least one named hook group")
+
+    def check_handler(handler: Any, label: str) -> None:
+        if not isinstance(handler, dict):
+            raise MarketplaceError(f"{label} must be a JSON object")
+        handler_type = handler.get("type", "command")
+        if handler_type != "command":
+            raise MarketplaceError(f"{label}.type must be 'command'")
+        command = require_string(handler.get("command"), f"{label}.command")
+        if "timeout" in handler and (not isinstance(handler["timeout"], int) or isinstance(handler["timeout"], bool) or handler["timeout"] <= 0):
+            raise MarketplaceError(f"{label}.timeout must be a positive integer")
+        try:
+            tokens = shlex.split(command)
+        except ValueError as exc:
+            raise MarketplaceError(f"{label}.command has invalid shell quoting: {exc}") from exc
+        for token in tokens:
+            if token.startswith("./"):
+                resolve_repo_file(plugin_dir, token, f"{label}.command target")
+
+    for group_name, group in hooks_doc.items():
+        group_label = f"{path}.{group_name}"
+        if not isinstance(group, dict):
+            raise MarketplaceError(f"{group_label} must be a JSON object")
+        unknown = set(group) - AGY_HOOK_KEYS
+        if unknown:
+            raise MarketplaceError(f"{group_label} has unsupported keys: {', '.join(sorted(unknown))}")
+        if "enabled" in group and not isinstance(group["enabled"], bool):
+            raise MarketplaceError(f"{group_label}.enabled must be a boolean")
+        has_event = False
+        for event in AGY_GROUPED_HOOK_EVENTS:
+            if event not in group:
+                continue
+            has_event = True
+            groups = group[event]
+            if not isinstance(groups, list) or not groups:
+                raise MarketplaceError(f"{group_label}.{event} must be a non-empty array")
+            for idx, entry in enumerate(groups):
+                entry_label = f"{group_label}.{event}[{idx}]"
+                if not isinstance(entry, dict) or not isinstance(entry.get("matcher"), str):
+                    raise MarketplaceError(f"{entry_label} must include a string matcher")
+                handlers = entry.get("hooks")
+                if not isinstance(handlers, list) or not handlers:
+                    raise MarketplaceError(f"{entry_label}.hooks must be a non-empty array")
+                for h_idx, handler in enumerate(handlers):
+                    check_handler(handler, f"{entry_label}.hooks[{h_idx}]")
+        for event in AGY_FLAT_HOOK_EVENTS:
+            if event not in group:
+                continue
+            has_event = True
+            handlers = group[event]
+            if not isinstance(handlers, list) or not handlers:
+                raise MarketplaceError(f"{group_label}.{event} must be a non-empty array")
+            for h_idx, handler in enumerate(handlers):
+                check_handler(handler, f"{group_label}.{event}[{h_idx}]")
+        if not has_event:
+            raise MarketplaceError(f"{group_label} must register at least one lifecycle event")
 
 
 def validate_catalog(catalog: dict[str, Any], path: Path) -> None:
@@ -254,8 +346,8 @@ def validate_plugin(plugin: dict[str, Any], path: Path, expected_name: str) -> N
     if not isinstance(keywords, list) or not keywords or not all(isinstance(item, str) and item for item in keywords):
         raise MarketplaceError(f"{path}.keywords must be a non-empty string array")
     extensions = plugin.get("extensions")
-    if not isinstance(extensions, dict) or set(extensions) != {"com.openai"}:
-        raise MarketplaceError(f"{path}.extensions must contain only com.openai")
+    if not isinstance(extensions, dict) or set(extensions) != {"com.openai", "com.google.antigravity"}:
+        raise MarketplaceError(f"{path}.extensions must contain com.openai and com.google.antigravity")
     openai = extensions["com.openai"]
     if not isinstance(openai, dict) or set(openai) != {"hooks", "interface"}:
         raise MarketplaceError(f"{path}.extensions.com.openai must contain hooks and interface")
@@ -263,6 +355,42 @@ def validate_plugin(plugin: dict[str, Any], path: Path, expected_name: str) -> N
     if not isinstance(hooks, list) or len(hooks) > 1:
         raise MarketplaceError(f"{path}.extensions.com.openai.hooks must be an array with at most one path")
     validate_interface(openai["interface"], f"{path}.extensions.com.openai.interface")
+
+    agy = extensions["com.google.antigravity"]
+    agy_allowed = {"hooks", "logo", "displayName", "suggestedPrompts"}
+    if not isinstance(agy, dict) or "hooks" not in agy or (set(agy) - agy_allowed):
+        raise MarketplaceError(
+            f"{path}.extensions.com.google.antigravity must contain hooks and only optional logo, displayName, suggestedPrompts"
+        )
+    agy_hooks = agy["hooks"]
+    if not isinstance(agy_hooks, list) or len(agy_hooks) > 1 or not all(isinstance(item, str) for item in agy_hooks):
+        raise MarketplaceError(
+            f"{path}.extensions.com.google.antigravity.hooks must be an array with at most one path"
+        )
+    if "logo" in agy and agy["logo"] is not None:
+        logo = require_string(agy["logo"], f"{path}.extensions.com.google.antigravity.logo")
+        logo_path = Path(logo)
+        if logo_path.is_absolute() or ".." in logo_path.parts or any(part.startswith(".") for part in logo_path.parts):
+            raise MarketplaceError(
+                f"{path}.extensions.com.google.antigravity.logo must be a relative non-dot path inside the plugin"
+            )
+        if logo_path.suffix.lower() not in LOGO_EXTENSIONS:
+            raise MarketplaceError(
+                f"{path}.extensions.com.google.antigravity.logo must use one of: {', '.join(sorted(LOGO_EXTENSIONS))}"
+            )
+    if "displayName" in agy:
+        require_string(agy["displayName"], f"{path}.extensions.com.google.antigravity.displayName")
+    if "suggestedPrompts" in agy:
+        prompts = agy["suggestedPrompts"]
+        if (
+            not isinstance(prompts, list)
+            or not prompts
+            or len(prompts) > 3
+            or not all(isinstance(item, str) and item.strip() for item in prompts)
+        ):
+            raise MarketplaceError(
+                f"{path}.extensions.com.google.antigravity.suggestedPrompts must be 1 to 3 non-empty strings"
+            )
 
 
 def validate_capabilities(capabilities: dict[str, Any], path: Path, root: Path, plugin_dir: Path) -> None:
@@ -276,11 +404,11 @@ def validate_capabilities(capabilities: dict[str, Any], path: Path, root: Path, 
     if capabilities.get("schemaVersion") != 1:
         raise MarketplaceError(f"{path}.schemaVersion must be 1")
     tier = capabilities.get("tier")
-    if tier not in {"dual-core", "dual-enhanced", "host-specialized"}:
+    if tier not in MULTI_HOST_TIERS | {"host-specialized"}:
         raise MarketplaceError(f"{path}.tier is invalid")
     hosts = capabilities.get("hosts")
-    if not isinstance(hosts, dict) or set(hosts) != {"claude", "codex"}:
-        raise MarketplaceError(f"{path}.hosts must contain claude and codex")
+    if not isinstance(hosts, dict) or set(hosts) != set(HOSTS):
+        raise MarketplaceError(f"{path}.hosts must contain {', '.join(HOSTS)}")
     for host_name, host in hosts.items():
         if not isinstance(host, dict) or set(host) != {"status", "commands", "hooks"}:
             raise MarketplaceError(f"{path}.hosts.{host_name} is incomplete")
@@ -290,9 +418,9 @@ def validate_capabilities(capabilities: dict[str, Any], path: Path, root: Path, 
             raise MarketplaceError(f"{path}.hosts.{host_name} commands and hooks must be booleans")
 
     waiver = capabilities.get("waiver")
-    if tier.startswith("dual-"):
-        if waiver is not None or any(hosts[name]["status"] != "supported" for name in ("claude", "codex")):
-            raise MarketplaceError(f"{path}: dual tiers require both hosts supported and no waiver")
+    if tier in MULTI_HOST_TIERS:
+        if waiver is not None or any(hosts[name]["status"] != "supported" for name in HOSTS):
+            raise MarketplaceError(f"{path}: multi-host tiers require all hosts supported and no waiver")
     else:
         waiver_keys = {"owner", "rationale", "missingCapability", "fallback", "reviewBy", "exitCriteria"}
         if not isinstance(waiver, dict) or set(waiver) != waiver_keys:
@@ -313,7 +441,7 @@ def validate_capabilities(capabilities: dict[str, Any], path: Path, root: Path, 
     workflow_names: set[str] = set()
     for index, workflow in enumerate(workflows):
         label = f"{path}.workflows[{index}]"
-        required_workflow = {"name", "skills", "fallback", "claude", "codex"}
+        required_workflow = {"name", "skills", "fallback", *HOSTS}
         if not isinstance(workflow, dict) or set(workflow) != required_workflow:
             raise MarketplaceError(f"{label} is incomplete")
         workflow_name = require_string(workflow.get("name"), f"{label}.name")
@@ -328,7 +456,7 @@ def validate_capabilities(capabilities: dict[str, Any], path: Path, root: Path, 
         if duplicate_skills:
             raise MarketplaceError(f"{path} maps skills more than once: {', '.join(sorted(duplicate_skills))}")
         covered.update(skills)
-        for host_name in ("claude", "codex"):
+        for host_name in HOSTS:
             host_workflow = workflow[host_name]
             if not isinstance(host_workflow, dict) or set(host_workflow) != {"status", "test"}:
                 raise MarketplaceError(f"{label}.{host_name} is incomplete")
@@ -341,10 +469,10 @@ def validate_capabilities(capabilities: dict[str, Any], path: Path, root: Path, 
                 resolve_repo_file(root, test_path, f"{label}.{host_name}.test")
             elif test_path is not None:
                 raise MarketplaceError(f"{label}.{host_name}.test must be null unless status is supported")
-            if tier.startswith("dual-") and status != "supported":
+            if tier in MULTI_HOST_TIERS and status != "supported":
                 raise MarketplaceError(f"{label}.{host_name} must be supported for {tier}")
 
-    for host_name in ("claude", "codex"):
+    for host_name in HOSTS:
         statuses = [workflow[host_name]["status"] for workflow in workflows]
         expected_status = (
             "supported"
@@ -383,8 +511,8 @@ def render_support_matrix(
         "",
         "Generated from `plugins/*/capabilities.json` by `scripts/marketplace sync`. Do not edit by hand.",
         "",
-        "| Plugin | Tier | Workflow | Claude Code | Codex | Fallback |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Plugin | Tier | Workflow | Claude Code | Codex | Antigravity | Fallback |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     waivers: list[tuple[str, dict[str, Any]]] = []
     for _, plugin, capabilities in sources:
@@ -399,6 +527,7 @@ def render_support_matrix(
                         workflow["name"],
                         status_labels[workflow["claude"]["status"]],
                         status_labels[workflow["codex"]["status"]],
+                        status_labels[workflow["antigravity"]["status"]],
                         fallback,
                     ]
                 )
@@ -458,6 +587,21 @@ def build_projections(root: Path, plugin_name: str | None = None) -> dict[Path, 
             codex_manifest["hooks"] = openai_extension["hooks"][0]
         projections[plugin_dir / ".codex-plugin" / "plugin.json"] = json_bytes(codex_manifest)
 
+        agy_extension = plugin["extensions"]["com.google.antigravity"]
+        agy_manifest: dict[str, Any] = {
+            "$schema": ANTIGRAVITY_SCHEMA,
+            "name": plugin["name"],
+            "displayName": agy_extension.get("displayName") or openai_extension["interface"]["displayName"],
+            "version": plugin["version"],
+            "description": plugin["description"],
+            "author": plugin["author"],
+            "keywords": plugin["keywords"],
+            "suggestedPrompts": agy_extension.get("suggestedPrompts") or openai_extension["interface"]["defaultPrompt"],
+        }
+        if agy_extension.get("logo"):
+            agy_manifest["logo"] = agy_extension["logo"]
+        projections[plugin_dir / ".antigravity-plugin" / "plugin.json"] = json_bytes(agy_manifest)
+
     for entry, plugin, _ in all_sources:
         claude_entries.append(
             {
@@ -486,8 +630,14 @@ def build_projections(root: Path, plugin_name: str | None = None) -> dict[Path, 
         "interface": {"displayName": catalog["displayName"]},
         "plugins": codex_entries,
     }
+    agy_plugins_manifest = (
+        {"entries": [{"path": "plugins", "include_only": [entry["name"] for entry, _, _ in all_sources]}]}
+        if all_sources
+        else {"entries": []}
+    )
     projections[root / ".claude-plugin" / "marketplace.json"] = json_bytes(claude_catalog)
     projections[root / ".agents" / "plugins" / "marketplace.json"] = json_bytes(codex_catalog)
+    projections[root / ".agents" / "plugins.json"] = json_bytes(agy_plugins_manifest)
     projections[root / "marketplace" / "support-matrix.md"] = render_support_matrix(all_sources)
     return projections
 
@@ -526,10 +676,11 @@ def default_capabilities(name: str, category: str) -> dict[str, Any]:
     return {
         "$schema": "../../marketplace/capabilities.schema.json",
         "schemaVersion": 1,
-        "tier": "dual-core",
+        "tier": "multi-core",
         "hosts": {
             "claude": {"status": "supported", "commands": False, "hooks": False},
             "codex": {"status": "supported", "commands": False, "hooks": False},
+            "antigravity": {"status": "supported", "commands": False, "hooks": False},
         },
         "workflows": [
             {
@@ -538,6 +689,7 @@ def default_capabilities(name: str, category: str) -> dict[str, Any]:
                 "fallback": "Use the portable skill directly from ordinary conversation.",
                 "claude": {"status": "supported", "test": test_path},
                 "codex": {"status": "supported", "test": test_path},
+                "antigravity": {"status": "supported", "test": test_path},
             }
         ],
         "waiver": None,
@@ -580,7 +732,10 @@ def new_plugin(root: Path, args: argparse.Namespace) -> int:
                         "capabilities": ["Read"],
                         "defaultPrompt": [f"Help me with {display_name}."],
                     },
-                }
+                },
+                "com.google.antigravity": {
+                    "hooks": [],
+                },
             },
         },
     )
@@ -677,7 +832,7 @@ def run_capability_evidence(
             workflow[host]["test"]
             for _, _, capabilities in sources
             for workflow in capabilities["workflows"]
-            for host in ("claude", "codex")
+            for host in HOSTS
             if workflow[host]["status"] == "supported"
         }
     for entry, _, _ in sources:

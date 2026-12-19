@@ -1,0 +1,49 @@
+{
+  "mentor-lifecycle": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ./adapters/antigravity/hook-adapter.sh SessionStart",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./adapters/antigravity/hook-adapter.sh PreToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./adapters/antigravity/hook-adapter.sh PostToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash ./adapters/antigravity/hook-adapter.sh PreInvocation",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash ./adapters/antigravity/hook-adapter.sh Stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

@@ -1,21 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agent-plugins.org/schemas/private-marketplace/capabilities.schema.json",
-  "title": "Dual-host plugin support contract",
+  "title": "Multi-host plugin support contract",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "schemaVersion", "tier", "hosts", "workflows", "waiver"],
   "properties": {
     "$schema": { "const": "../../marketplace/capabilities.schema.json" },
     "schemaVersion": { "const": 1 },
-    "tier": { "enum": ["dual-core", "dual-enhanced", "host-specialized"] },
+    "tier": { "enum": ["multi-core", "multi-enhanced", "dual-core", "dual-enhanced", "host-specialized"] },
     "hosts": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["claude", "codex"],
+      "required": ["claude", "codex", "antigravity"],
       "properties": {
         "claude": { "$ref": "#/$defs/host" },
-        "codex": { "$ref": "#/$defs/host" }
+        "codex": { "$ref": "#/$defs/host" },
+        "antigravity": { "$ref": "#/$defs/host" }
       }
     },
     "workflows": {
@@ -53,7 +54,7 @@
     "workflow": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "skills", "fallback", "claude", "codex"],
+      "required": ["name", "skills", "fallback", "claude", "codex", "antigravity"],
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
         "skills": {
@@ -63,7 +64,8 @@
         },
         "fallback": { "type": "string", "minLength": 1 },
         "claude": { "$ref": "#/$defs/hostWorkflow" },
-        "codex": { "$ref": "#/$defs/hostWorkflow" }
+        "codex": { "$ref": "#/$defs/hostWorkflow" },
+        "antigravity": { "$ref": "#/$defs/hostWorkflow" }
       }
     },
     "waiver": {

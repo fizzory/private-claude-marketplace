@@ -102,7 +102,7 @@ esac
 # Once-per-session only. Marker lives under a machine-global scratch dir — NEVER
 # inside the target repo's .mentor/ (see header). The base follows MENTOR_STATE_HOME,
 # else CLAUDE_CONFIG_DIR, else ~/.claude (mentor_host_state_base).
-scratch_dir="$(mentor_host_state_base claude)/_prompt-nudges"
+scratch_dir="$(mentor_host_state_base "${MENTOR_HOST_STATE_TARGET:-claude}")/_prompt-nudges"
 marker="${scratch_dir}/.planning-intent-${SESSION_ID:-nosession}"
 [ -e "$marker" ] && return 0
 mkdir -p "$scratch_dir" 2>/dev/null || true

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tmux-design",
+  "displayName": "Tmux Design",
+  "version": "0.5.0",
+  "description": "Design and verification guidance for readable, stable tmux console surfaces.",
+  "author": {
+    "name": "NTBX"
+  },
+  "keywords": [
+    "tmux",
+    "terminal",
+    "design",
+    "verification"
+  ],
+  "suggestedPrompts": [
+    "Help me redesign this tmux pane.",
+    "Make this terminal dashboard easier to read.",
+    "Audit this tmux layout for display problems."
+  ]
+}

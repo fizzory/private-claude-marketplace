@@ -12,6 +12,7 @@ live in the adapters — point every host lookup at them:
 - Claude Code layout, id variable, resume chain, compaction marker, child linkage,
   the jq filter → [claude/README.md](../../../adapters/claude/README.md) → **## Retrospective evidence**.
 - Codex layout and the same six facts → [codex/README.md](../../../adapters/codex/README.md) → **## Retrospective evidence**.
+- Antigravity layout, `ANTIGRAVITY_CONVERSATION_ID`, subagent linkage, and the jq filter → [antigravity/README.md](../../../adapters/antigravity/README.md) → **## Retrospective evidence**.
 - agt worker mapping (claude / codex / kiro / agy) and the opaque rule →
   [delegate-stores.md](../../../adapters/delegate-stores.md).
 
@@ -19,7 +20,7 @@ live in the adapters — point every host lookup at them:
 
 Explicit source-root arguments win over the environment. When an explicit root is
 unavailable the outcome is one consistent rule for every argument — `--claude-config`,
-`--codex-home`, and `--agt-home` alike: coverage is `partial` and the graph never falls
+`--codex-home`, `--antigravity-dir`, and `--agt-home` alike: coverage is `partial` and the graph never falls
 back to the real stores, so a fixture run can never silently read a developer's live
 transcripts:
 
@@ -27,6 +28,7 @@ transcripts:
 |---|---|---|
 | `--claude-config` | `CLAUDE_CONFIG_DIR` | coverage `partial`, no fallback to the real store |
 | `--codex-home` | `CODEX_HOME` | coverage `partial`, no fallback to the real store |
+| `--antigravity-dir` | `ANTIGRAVITY_APP_DATA_DIR` | coverage `partial`, no fallback to the real store |
 | `--agt-home` | `AGT_HOME` | coverage `partial`, no fallback to the real store (agt nodes are skipped with a reason) |
 
 Read a host's transcripts only from its resolved root. Never guess a store location
@@ -42,14 +44,15 @@ retro that is itself compacted mid-run resumes without re-running the lenses.
 1. **Freeze the cutoff.** An explicit `--until <event id>` argument wins: it fixes
    the cutoff at that event in the root. Otherwise the cutoff is the root's last
    event at retro start (the last event id on Claude Code, the last item ordinal on
-   Codex). No event after the cutoff is evidence — the retro reviews the session up
+   Codex, the last `step_index` on Antigravity). No event after the cutoff is evidence — the retro reviews the session up
    to the cutoff, not the retro's own later turns. If an `--until` id is **not found**
    in the root, coverage is `partial` with the reason recorded (`--until <id> not
    found in root`); never silently fall back to the last-event cutoff.
 
 2. **Resolve identity**, in strict order, never newest-file:
    1. an explicit id or path argument;
-   2. the host's native session id (Claude Code `sessionId`, Codex `session_meta.id`)
+   2. the host's native session id (Claude Code `sessionId`, Codex `session_meta.id`,
+      Antigravity `ANTIGRAVITY_CONVERSATION_ID`)
       **verified against the transcript file's own metadata** — a bare env var that
       does not match the file is not trusted;
    3. a unique match on cwd **and** the opening-prompt text;
@@ -102,7 +105,7 @@ fields.
 ```json
 {
   "cutoff": {"node": "<root node id>", "event": "<last event id or item ordinal at retro start>"},
-  "identity": {"host": "claude|codex", "method": "explicit|native|prompt-match|partial", "detail": "<why>"},
+  "identity": {"host": "claude|codex|antigravity", "method": "explicit|native|prompt-match|partial", "detail": "<why>"},
   "coverage": "complete|partial",
   "nodes": [{
     "id": "<stable id>", "kind": "root|resume|subagent|codex-child|agt-worker",

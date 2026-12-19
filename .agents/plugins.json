@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "path": "plugins",
+      "include_only": [
+        "mentor",
+        "loom",
+        "tmux-design"
+      ]
+    }
+  ]
+}

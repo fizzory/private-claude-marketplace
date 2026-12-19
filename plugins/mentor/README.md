@@ -8,7 +8,7 @@ all run the same flow; software-specific steps (tests, branches, pull requests, 
 live in a separate playbook reference that planning reads through its index when the
 goal is a code change. Plans are durable **Mermaid-first Markdown** artifacts in the repository's
 **`.mentor/`** directory (gitignored, shared across worktrees), and the portable skills run
-on Claude Code, Codex, or another capable agent.
+on Claude Code, Codex, Antigravity, or another capable agent.
 
 **Requested retrospectives are the exception:** `/mentor:retro` and natural-language
 retro requests go to the separate `retrospective` skill, which skips plan approval and runs
@@ -20,9 +20,14 @@ A retro starts only on request; the end-of-run invitation never starts one autom
 
 Install in Claude Code: `/plugin marketplace add Watcharagorn/private-claude-marketplace`, then
 `/plugin install mentor@private-marketplace`.
+Install in Antigravity: `agy plugin install <path-to-marketplace>/plugins/mentor` (or inherit
+`<path-to-marketplace>/.agents/plugins.json` from `~/.gemini/config/plugins.json`).
 
 Claude Code adds an enforcement adapter: its `/mentor:plan` facade arms a worktree plan-gate marker
-(`.planning.<wt-id>`) and a fail-closed `PreToolUse` hook blocks repo edits until approval. Preserve
+(`.planning.<wt-id>`) and a fail-closed `PreToolUse` hook blocks repo edits until approval. Antigravity
+ships a native root `hooks.json` adapter (`adapters/antigravity/hook-adapter.sh`) translating Antigravity's
+five lifecycle events onto Mentor's exact same five rostered hooks (note Antigravity user/workspace hook
+execution errors fail open; see [Antigravity adapter](adapters/antigravity/README.md)). Preserve
 that stronger behavior when the adapter is installed. Hosts without compatible hooks use the same
 explicit no-source-edits-before-approval rule (with the retrospective exception above) as an advisory boundary and still write the plan under
 `.mentor/`; they must not pretend that an unavailable gate is enforced.
@@ -59,7 +64,9 @@ redaction (v9.3.0 adds its `--issue`/`--forbid` modes for the mentor issue draft
 that prints a Markdown file's heading index, sections or numbered table rows, not a hook or run
 sequencer; previewing's `scripts/assemble.sh`, `check-page.sh` and `open-page.sh` (with their shared
 `pagekit.py`) build, check and open a review page under `.mentor/reviews/`, read no run state and are not
-hooks or run sequencers. (The v1.0.0 slim-down regrew 32 → 79 files in five weeks; this paragraph and
+hooks or run sequencers; Antigravity's root `hooks.json` and `adapters/antigravity/hook-adapter.sh`
+are a thin payload translator over Mentor's exact same five rostered hooks, adding no new state machine,
+state token, or `plan-state.sh` subcommand. (The v1.0.0 slim-down regrew 32 → 79 files in five weeks; this paragraph and
 `hooks/tests/test-hook-roster.sh` exist so it doesn't again.)
 
 ## Quick start

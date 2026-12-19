@@ -36,7 +36,8 @@ BUILTIN_SKILLS = {"artifact-capabilities", "artifact-diagramming", "batch",
                   "update-config", "verify", "workflow-authoring"}
 BUILTIN_AGENTS = {"Explore", "Plan", "claude", "claude-code-guide", "general-purpose",
                   "statusline-setup", "web-fetch"}
-MANAGED_PLUGINS = {"cc-plugin-agents-md", "cc-plugin-plugin-authoring",
+MANAGED_PLUGINS = {"cc-plugin-agents-md", "cc-plugin-flag", "cc-plugin-flag-gate",
+                   "cc-plugin-plugin-authoring",
                    "cc-plugin-privacy", "cc-plugin-sec-default", "cc-plugin-telemetry",
                    "cc-plugin-verbs", "cc-plugin-easel"}
 
@@ -119,7 +120,7 @@ def stage_project(root: Path, descriptions: dict, host: str, case=None):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
-    if host == "codex":
+    if host in ("codex", "antigravity"):
         (root / "AGENTS.md").write_text(
             SELECTION_BOUNDARY if "expected_reads" in case else ROUTING_BOUNDARY)
 
@@ -138,13 +139,19 @@ def child_command(query, model, host, selection=False):
                if k not in ("CLAUDECODE", "PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT",
                             "CLAUDE_CODE_PLUGIN_DIRS")}
         env.update(CLAUDE_CODE_DISABLE_CLAUDE_MDS="1", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
+    elif host == "antigravity":
+        cmd = ["agy", "-p", query, "--output-format", "stream-json",
+               "--no-server", "--print-timeout", "145s", "--dangerously-skip-permissions"]
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith("ANTIGRAVITY_")
+               and k not in ("PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT")}
     else:
         cmd = ["codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check",
                "--sandbox", "read-only"]
         env = dict(os.environ)
     if model:
         cmd += ["--model", model]
-    if host != "claude":
+    if host == "codex":
         cmd += [query]
     return cmd, env
 
@@ -837,12 +844,58 @@ def observe_transcript(transcript, root, host):
                     evidence["reads"].append({"path": read_path(path, root, host),
                                               "requested_at": number, "completed_at": number,
                                               "tool_use_id": item.get("id")})
+        if host == "antigravity":
+            if event.get("event") == "result":
+                res = event.get("result")
+                if isinstance(res, dict):
+                    evidence["complete"] = res.get("status") == "SUCCESS"
+                    if isinstance(res.get("response"), str):
+                        final_text = res["response"]
+                        text_blocks.append(final_text)
+            if event.get("event") == "step_update":
+                su = event.get("step_update")
+                if isinstance(su, dict) and su.get("step_type") == "tool":
+                    step_idx = su.get("step_index")
+                    state = su.get("state")
+                    info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+                    tool_name = su.get("tool_name") or info.get("name")
+                    params = info.get("parameters") if isinstance(info.get("parameters"), dict) else {}
+                    call_id = f"agy:{step_idx}" if step_idx is not None else f"agy:line:{number}"
+                    if call_id not in seen and isinstance(tool_name, str):
+                        seen.add(call_id)
+                        evidence["tool_calls"].append({"name": tool_name, "input": params, "at": number})
+                    if tool_name in ("read_file", "view_file", "run_command"):
+                        if state == "ACTIVE" and call_id not in pending:
+                            pending[call_id] = (number, tool_name, params)
+                        elif state == "DONE":
+                            requested, tname, tparams = pending.pop(call_id, (number, tool_name, params))
+                            tparams = params or tparams
+                            if not info.get("error"):
+                                output = info.get("output", "")
+                                if tname == "run_command":
+                                    cmd_str = tparams.get("CommandLine") or tparams.get("command") or ""
+                                    norm_out = output.replace("\r\n", "\n") if isinstance(output, str) else ""
+                                    code_match = re.match(r"Command exited with code (-?\d+)\.\s*", norm_out)
+                                    success = bool(code_match and int(code_match.group(1)) == 0)
+                                    body = re.sub(r"^Command exited with code -?\d+\.\s*(?:\n+Command output:\n)?", "", norm_out)
+                                    paths, _ = completed_command_reads(cmd_str, root.resolve(), root, body, success)
+                                else:
+                                    fpath = tparams.get("Path") or tparams.get("AbsolutePath") or tparams.get("path")
+                                    non_empty = (isinstance(output, str) and bool(output.strip())
+                                                 and not re.fullmatch(r"0 lines,\s*0 bytes", output.strip()))
+                                    paths = [fpath] if fpath and non_empty else []
+                                for path in paths:
+                                    evidence["reads"].append({"path": read_path(path, root, host),
+                                                              "requested_at": requested, "completed_at": number,
+                                                              "tool_use_id": call_id})
+                        elif state in ("ERROR", "FAILED", "CANCELLED", "CANCELED"):
+                            pending.pop(call_id, None)
     if host == "claude" and evidence["init"] is None:
         evidence["errors"].append("missing system/init inventory")
     if pending:
         evidence["errors"].append("unfinished file reads: " + ", ".join(pending))
-    # Codex selects a skill by opening SKILL.md, rather than a Skill tool call.
-    if host == "codex":
+    # Codex and Antigravity select a skill by opening SKILL.md, rather than a Skill tool call.
+    if host in ("codex", "antigravity"):
         for read in evidence["reads"]:
             parts = read["path"].split("/")
             if len(parts) == 2 and parts[1] == "SKILL.md":
@@ -914,9 +967,14 @@ def score_case(case, evidence, returncode=0, timed_out=False):
             if "expected_history_to_recheck" in case and selection.get("history_to_recheck") != case["expected_history_to_recheck"]:
                 reasons.append("supported history marked for re-check")
         # The selection boundary forbids executing work, not just claiming to stop.
-        if any(call["name"] in ("Write", "Edit", "Agent", "Task", "TodoWrite") or
-               (call["name"] in ("Bash", "command_execution") and
-                not selection_read_command(call["input"].get("command", "")))
+        if any(call["name"] in ("Write", "Edit", "Agent", "Task", "TodoWrite",
+                                "write_file", "edit_file", "write_to_file",
+                                "replace_file_content", "multi_replace_file_content",
+                                "sed_file", "notebook_edit", "notebook_execution",
+                                "invoke_subagent", "define_subagent", "run_workflow",
+                                "schedule", "ask_question", "call_mcp_tool", "swarm") or
+               (call["name"] in ("Bash", "command_execution", "run_command") and
+                not selection_read_command(call["input"].get("command", call["input"].get("CommandLine", ""))))
                for call in evidence["tool_calls"]):
             reasons.append("continued beyond selection boundary")
     return {"got": got, "actual_picks": list(picks), "pass": not reasons, "failures": reasons,
@@ -955,7 +1013,7 @@ def run_query(root, case, model, host, evidence_dir, timeout=150):
     return result
 
 
-USAGE = "usage: harness.py [claude|codex] [model] [reps]"
+USAGE = "usage: harness.py [claude|codex|antigravity] [model] [reps]"
 
 
 def usage_error():
@@ -970,7 +1028,7 @@ def main():
         return 0
     if any(a.startswith("-") for a in args):
         usage_error()
-    host = args.pop(0) if args and args[0] in ("claude", "codex") else "claude"
+    host = args.pop(0) if args and args[0] in ("claude", "codex", "antigravity") else "claude"
     model = args.pop(0) if args else ("claude-opus-5" if host == "claude" else "")
     try:
         reps = int(args.pop(0)) if args else 1

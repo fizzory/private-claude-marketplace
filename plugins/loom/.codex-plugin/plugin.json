@@ -9,7 +9,7 @@
   "interface": {
     "displayName": "Loom",
     "shortDescription": "Maintain and publish reusable workflow plugins.",
-    "longDescription": "Maintain marketplace plugins and publish synchronized Claude Code and Codex packages; Claude Code also supports session harvesting and automation workflows.",
+    "longDescription": "Maintain marketplace plugins and publish synchronized Claude Code, Codex, and Antigravity packages; Claude Code also supports session harvesting and automation workflows.",
     "developerName": "NTBX",
     "category": "Developer Tools",
     "capabilities": [
@@ -18,7 +18,7 @@
     ],
     "defaultPrompt": [
       "Help me prepare a safe plugin release.",
-      "Validate both marketplace projections.",
+      "Validate all marketplace projections.",
       "Audit this plugin workflow for improvements."
     ]
   }

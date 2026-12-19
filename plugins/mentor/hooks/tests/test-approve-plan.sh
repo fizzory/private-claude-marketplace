@@ -66,8 +66,8 @@ chk() { local desc="$1"; shift
 # Every runner below unsets CLAUDE_CODE_SESSION_ID so the ambient session (if any)
 # never leaks into a legacy_mode session-match check — sections that need a specific
 # session pass it explicitly instead (see apsess/pssess).
-ap()     { ( cd "$REPO" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID bash "$APPROVE" "$@" 2>&1 ); }
-ap_b()   { ( cd "$WTB"  && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID bash "$APPROVE" "$@" 2>&1 ); }
+ap()     { ( cd "$REPO" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CODEX_THREAD_ID bash "$APPROVE" "$@" 2>&1 ); }
+ap_b()   { ( cd "$WTB"  && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CODEX_THREAD_ID bash "$APPROVE" "$@" 2>&1 ); }
 apsess() { local sess="$1"; shift; ( cd "$REPO" && HOME="$SANDBOX" CLAUDE_CODE_SESSION_ID="$sess" bash "$APPROVE" "$@" 2>&1 ); }
 arm() { : > "$MARKER"; }
 arm_b() { : > "$MARKER_B"; }
@@ -76,8 +76,8 @@ fresh_plan() { sleep 1; mkdir -p "$PLANS_DIR/fixture-plan"; write_complete_plan 
 stale_plan() { mkdir -p "$PLANS_DIR/fixture-plan"; printf '# Old plan\n\nfrom last session\n' > "$PLANS_DIR/fixture-plan/plan.md"; }
 clear_plans() { rm -rf "$PLANS_DIR"/*/ 2>/dev/null; rm -f "$PLANS_DIR"/*.md; }
 sidecar() { jq -r "${2}" "$PLANS_DIR/$1/.state.json" 2>/dev/null; }   # sidecar <slug> <jq filter>
-psq() { ( cd "$REPO" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID bash "$PLANSTATE" "$@" 2>/dev/null ); }
-psq_b() { ( cd "$WTB" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID bash "$PLANSTATE" "$@" 2>/dev/null ); }
+psq() { ( cd "$REPO" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CODEX_THREAD_ID bash "$PLANSTATE" "$@" 2>/dev/null ); }
+psq_b() { ( cd "$WTB" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CODEX_THREAD_ID bash "$PLANSTATE" "$@" 2>/dev/null ); }
 saved_pass() {
   mkdir -p "$PLANS_DIR/$1/verdicts"
   printf 'Verdict: PASS\nGrade: Step %s\n' "$2" > "$PLANS_DIR/$1/verdicts/step-$2.md"
@@ -385,7 +385,7 @@ echo "== Q. begin-plan.sh <slug>: an approved/in-progress plan owned here (or un
 # Re-arming would close the gate on a plan already cleared for implementation, with
 # nothing newer than the fresh marker left to release it. Foreign-owned and draft plans
 # arm exactly as before.
-bp()  { ( cd "$REPO" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID bash "$BEGIN" "$@" 2>&1 ); }
+bp()  { ( cd "$REPO" && HOME="$SANDBOX" env -u CLAUDE_CODE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CODEX_THREAD_ID bash "$BEGIN" "$@" 2>&1 ); }
 mkplan() { mkdir -p "$PLANS_DIR/$1"; printf '# Plan %s\n\n1. Do it.\n' "$1" > "$PLANS_DIR/$1/plan.md"; }
 clear_plans; rm -f "$MARKER" "$MARKER_B" "$LEGACY_MARKER"
 

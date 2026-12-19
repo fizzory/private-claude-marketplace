@@ -21,6 +21,9 @@
           "Audit this tmux layout for display problems."
         ]
       }
+    },
+    "com.google.antigravity": {
+      "hooks": []
     }
   }
 }

@@ -1,8 +1,8 @@
 # Marketplace maintainer contract
 
-This repository ships plugins for both Claude Code and Codex. Treat portable
-skills and durable project artifacts as the product; host commands, hooks, and
-UI integrations are adapters.
+This repository ships plugins for Claude Code, Codex, and Antigravity. Treat
+portable skills and durable project artifacts as the product; host commands,
+hooks, and UI integrations are adapters.
 
 ## Canonical maintenance tools
 
@@ -12,10 +12,11 @@ UI integrations are adapters.
 - Run `scripts/verify-plugin-edits <plugin>` for each changed plugin, and
   `scripts/verify-plugin-edits --root` when `.claude/**` or root `CLAUDE.md`
   changed. Plugin mode runs canonical marketplace validation, the plugin's
-  deterministic tests, and available skill validation; root mode runs
-  `.claude/hooks/tests/*.sh`.
+  deterministic tests, and available skill and host validations (Claude Code,
+  Codex, Antigravity); root mode runs `.claude/hooks/tests/*.sh`.
 - Keep `plugin.json` and portable `skills/` free of host-only paths, tools, and
-  guarantees. Put Claude Code or Codex-specific behavior in that host's adapter.
+  guarantees. Put Claude Code, Codex, or Antigravity-specific behavior in that
+  host's adapter.
 
 ## Compatibility promises
 

@@ -1,5 +1,5 @@
 ---
-description: Theme and style tmux surfaces — named palettes with truecolor degradation, boxes/bars/sparklines/badges, status-bar and pane-border chrome, popups.
+description: Make tmux panes and CLI output prettier — named themes with truecolor degradation, boxes/bars/sparklines/badges, display-column width math and column alignment for emoji/CJK/ANSI, status-bar and pane-border chrome, popups.
 argument-hint: "[theme | frame | chrome | popup] [theme name, pane, or session]"
 allowed-tools: [Bash, Read, Write, Edit, Glob, Grep]
 ---

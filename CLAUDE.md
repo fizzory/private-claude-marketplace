@@ -1,9 +1,9 @@
 # Private Agent Marketplace
 
-Marketplace repo hosting plugins under `plugins/<name>/` for Claude Code and
-Codex. `AGENTS.md` defines the host-neutral maintenance contract; use
-`scripts/marketplace` rather than treating a Claude-only catalog as the source
-of truth.
+Marketplace repo hosting plugins under `plugins/<name>/` for Claude Code,
+Codex, and Antigravity. `AGENTS.md` defines the host-neutral maintenance
+contract; use `scripts/marketplace` rather than treating a Claude-only catalog
+as the source of truth.
 
 ## Rules
 
@@ -64,9 +64,10 @@ change under `plugins/<name>/`.**
 - Applies to: any commit touching `plugins/<name>/` — skill edits, script edits, hook edits,
   manifest edits, version bumps, README updates.
 - Fix every reported FAIL before committing. The canonical checker validates
-  marketplace metadata, plugin tests, and available skill validation; it is the
-  only release check shared by Claude Code and Codex. Don't re-derive a subset
-  by hand (`python3 -m json.tool`, ad hoc `grep`, eyeballing a diff).
+  marketplace metadata, plugin tests, and available skill/host validation; it is
+  the only release check shared by Claude Code, Codex, and Antigravity. Don't
+  re-derive a subset by hand (`python3 -m json.tool`, ad hoc `grep`, eyeballing
+  a diff).
 - Applies even when a skill (loom harvest/learn/audit-plugin, skill-creator, publish-plugin, etc.) is driving the change: run this command as the last step before the commit, not instead of it.
 - Runs **after** `/prune-instructions` (gate above) for edits under `plugins/<name>/`, so the hygiene pass's own edits there are covered rather than shipping unvalidated. The plugin verifier's `<plugin>` mode does not cover `.claude/**` or root `CLAUDE.md` changes; those run `scripts/verify-plugin-edits --root`.
 - Exceptions: typo-only fixes that don't touch behavior may skip it. Pure version-number bumps are

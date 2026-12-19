@@ -138,7 +138,7 @@ plan approval and pre-run human questions: the PR review is the human gate.
   promote unrelated drafts. Log this decision row verbatim: "no plan approval — retro
   playbook; the PR review is the human gate".
 - **Identity.** Without a session id or path, resolve it from the host
-  (`$CLAUDE_CODE_SESSION_ID` / `$CODEX_THREAD_ID`), then a unique cwd + opening-prompt
+  (`$CLAUDE_CODE_SESSION_ID` / `$CODEX_THREAD_ID` / `$ANTIGRAVITY_CONVERSATION_ID`), then a unique cwd + opening-prompt
   match; otherwise label the result `partial`. Never guess the newest file.
 - Load the destination repo's constitution as planning does (planning
   [Step 0](../planning/SKILL.md#gate) → "Load the constitution"); its Always-pause list
@@ -271,7 +271,7 @@ tail. This skill is never co-loaded with planning's software-change playbook.
    with a `--forbid` for each destination repo basename, remote owner and
    `git config user.name`; fix only the draft. Resolve mentor's marketplace repo as your
    host adapter's **Mentor issue repo** describes
-   ([Claude Code](../../adapters/claude/README.md), [Codex](../../adapters/codex/README.md)),
+   ([Claude Code](../../adapters/claude/README.md), [Codex](../../adapters/codex/README.md), [Antigravity](../../adapters/antigravity/README.md)),
    confirmation included. Save `mentor_issue` (title, repo, visibility, check result, or the reason it is
    unavailable) in `evidence/delivery.json`. Never file it here.
 

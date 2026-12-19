@@ -14,12 +14,19 @@ from pathlib import Path
 root = Path(sys.argv[1])
 manifest = json.loads((root / "plugin.json").read_text())
 assert manifest["extensions"]["com.openai"]["hooks"] == []
+assert manifest["extensions"]["com.google.antigravity"]["hooks"] == ["./hooks.json"]
+assert manifest["extensions"]["com.google.antigravity"]["logo"] == "assets/logo.png"
+assert (root / "assets" / "logo.png").is_file()
+assert (root / "hooks.json").is_file()
+assert (root / "adapters" / "antigravity" / "hook-adapter.sh").is_file()
 
 capabilities = json.loads((root / "capabilities.json").read_text())
-assert capabilities["tier"] == "dual-enhanced"
+assert capabilities["tier"] == "multi-enhanced"
 assert capabilities["hosts"]["claude"]["status"] == "supported"
 assert capabilities["hosts"]["codex"]["status"] == "supported"
 assert capabilities["hosts"]["codex"]["hooks"] is False
+assert capabilities["hosts"]["antigravity"]["status"] == "supported"
+assert capabilities["hosts"]["antigravity"]["hooks"] is True
 workflows = {workflow["name"]: workflow for workflow in capabilities["workflows"]}
 tracking = workflows["planning"]["fallback"]
 for declaration in (
@@ -32,7 +39,7 @@ for declaration in (
     "portable record-write, drift and tick commands",
 ):
     assert declaration in tracking, declaration
-for host in ("claude", "codex"):
+for host in ("claude", "codex", "antigravity"):
     assert workflows["planning"][host]["status"] == "supported"
 
 hooks = json.loads((root / "hooks" / "hooks.json").read_text())["hooks"]
@@ -56,7 +63,7 @@ assert workflows["delivery"]["skills"] == ["shipping", "merging"]
 assert "Retrospective:" not in tracking
 retro_flow = workflows["retrospective"]
 assert retro_flow["skills"] == ["retrospective"]
-for host in ("claude", "codex"):
+for host in ("claude", "codex", "antigravity"):
     assert retro_flow[host]["status"] == "supported"
 assert "skills/planning/references/playbooks.md" in tracking
 assert "software-change reference" in workflows["delivery"]["fallback"]
@@ -183,9 +190,10 @@ assert "Both aliases work in either format" in index
 assert "leave old plans unchanged" in index
 
 harness = (root / "evals" / "harness.py").read_text()
-assert 'args[0] in ("claude", "codex")' in harness
+assert 'args[0] in ("claude", "codex", "antigravity")' in harness
 assert '".agents"' in harness
 assert '"codex", "exec"' in harness
+assert '"agy", "-p"' in harness
 registry = next(node for node in ast.parse(harness).body
                 if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "SKILLS" for target in node.targets))
 assert set(ast.literal_eval(registry.value)) == skill_names
@@ -212,7 +220,7 @@ assert 'Skill({"skill": "mentor:retrospective"})' in command
 assert 'mentor:planning' not in command
 assert "The go-ahead does not cover the mentor issue" in command
 
-for host in ("claude", "codex"):
+for host in ("claude", "codex", "antigravity"):
     adapter = (root / "adapters" / host / "README.md").read_text()
     assert "../../skills/planning/references/playbooks.md" in adapter, host
     for name in playbook_names:
@@ -232,7 +240,7 @@ skill_table = readme.split("| Skill | What it does |", 1)[1].split("\n\n", 1)[0]
 assert set(re.findall(r"^\| `([a-z-]+)` \|", skill_table, re.M)) == skill_names
 reference_table = readme.split("| Reference | What it supplies |", 1)[1].split("\n\n", 1)[0]
 assert set(re.findall(r"^\| \[([a-z-]+)\]", reference_table, re.M)) == set(playbook_names)
-for resource in (root / "README.md", *(root / "adapters" / host / "README.md" for host in ("claude", "codex"))):
+for resource in (root / "README.md", *(root / "adapters" / host / "README.md" for host in ("claude", "codex", "antigravity"))):
     for link in re.findall(r"\]\(([^)]+)\)", resource.read_text()):
         if not re.match(r"[a-z]+:|#", link):
             assert (resource.parent / link.split("#", 1)[0]).is_file(), (resource, link)

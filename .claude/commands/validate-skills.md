@@ -9,7 +9,7 @@ allowed-tools: [Bash]
 Validate skill directories of a plugin in this marketplace repo using the installed
 skill-creator's `quick_validate.py`. Arguments provided: $ARGUMENTS
 
-- `$1` = plugin name (e.g. `mentor`, `loom`). Required.
+- `$1` = plugin name (e.g. `mentor`, `tmux-design`). Required.
 - `$2...` = optional skill names; when omitted, validate **every** skill dir under
   `plugins/$1/skills/`.
 

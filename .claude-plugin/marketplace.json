@@ -11,12 +11,6 @@
       "category": "Developer Tools"
     },
     {
-      "name": "loom",
-      "description": "Session-driven workflow harvesting, plugin maintenance, and automation guidance.",
-      "source": "./plugins/loom",
-      "category": "Developer Tools"
-    },
-    {
       "name": "tmux-design",
       "description": "Design and verification guidance for readable, stable tmux console surfaces.",
       "source": "./plugins/tmux-design",

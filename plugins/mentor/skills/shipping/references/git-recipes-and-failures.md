@@ -22,11 +22,11 @@ dirty="$(git -C "$repo_root" status --porcelain --untracked-files=no)"
   echo "Working tree has uncommitted changes. Commit or stash them, then re-invoke /mentor:ship." >&2
 
   # Marketplace redirect: when branch == base and every dirty path under plugins/ names
-  # one plugin, mention /loom:publish-plugin while still aborting here.
+  # one plugin, mention the marketplace publish workflow while still aborting here.
   if [ -f "$repo_root/.claude-plugin/marketplace.json" ] && [ "$branch" = "$base" ]; then
     plugin="$(printf '%s\n' "$dirty" | sed -n 's#^.. plugins/\([^/]*\)/.*#\1#p' | sort -u)"
     [ "$(printf '%s\n' "$plugin" | grep -c .)" = 1 ] &&
-      echo "This is a change to plugins/$plugin/ — /loom:publish-plugin commits, bumps and pushes it in one pass; that may be the better fit than a manual commit here." >&2
+      echo "This is a change to plugins/$plugin/ — scripts/marketplace publish $plugin --bump <patch|minor|major> prepares the versioned release and host projections in one pass; that may be the better fit than a manual commit here." >&2
   fi
   exit 1
 }

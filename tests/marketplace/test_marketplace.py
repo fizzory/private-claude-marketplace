@@ -64,10 +64,10 @@ class MarketplaceCliTests(unittest.TestCase):
         agy_plugins = json.loads((REPO_ROOT / ".agents" / "plugins.json").read_text())
         self.assertEqual(
             agy_plugins,
-            {"entries": [{"path": "plugins", "include_only": ["mentor", "loom", "tmux-design"]}]},
+            {"entries": [{"path": "plugins", "include_only": ["mentor", "tmux-design"]}]},
         )
 
-        for name in ("mentor", "loom", "tmux-design"):
+        for name in ("mentor", "tmux-design"):
             root_manifest = json.loads((REPO_ROOT / "plugins" / name / "plugin.json").read_text())
             self.assertEqual(root_manifest["extensions"]["com.openai"]["hooks"], [])
             manifest = json.loads((REPO_ROOT / "plugins" / name / ".codex-plugin" / "plugin.json").read_text())

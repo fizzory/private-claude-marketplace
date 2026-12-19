@@ -132,7 +132,7 @@ it after the push means a cherry-pick/branch-reset recovery.
 Run the clean-check and untracked-baseline script in
 [references/git-recipes-and-failures.md](references/git-recipes-and-failures.md#step-2--clean-check-and-untracked-baseline-script).
 It re-derives `repo_root`, `branch`, and `base`, blocks only on tracked/staged/unmerged
-dirt (`--untracked-files=no`), prints a `/loom:publish-plugin` hint when dirty changes on
+dirt (`--untracked-files=no`), prints a marketplace-publish hint when dirty changes on
 `$base` belong to one plugin in a marketplace repo, and records pre-existing untracked
 paths to a deterministic `/tmp` baseline file (never `.mentor/`).
 
@@ -364,7 +364,7 @@ Then run the post-ship checks in
    `.mentor/config.json` (only after push; state that it is committed and ship will not
    commit it; merge via temp file and ensure `.mentor/.gitignore` on create).
 2. **Marketplace repos:** report any plugin with commits after its last manifest bump as
-   shipped-but-unreleased (`/loom:publish-plugin`).
+   shipped-but-unreleased (`scripts/marketplace publish`).
 3. **Deploy artifacts:** on feature branches (`$base != $branch`), report any touched
    deploy artifact path in one line (and name any repo-local deploy/verify skill/command)
    without deploying or invoking it.

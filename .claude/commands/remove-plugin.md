@@ -30,8 +30,8 @@ the same way.
    exists to anchor the search.
 3. **Remove the catalog entry.** Edit `marketplace/catalog.json` (the canonical source) to delete
    the `$1` block from the `plugins` array, leaving the surrounding entries' formatting untouched. Never
-   hand-edit `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json` or
-   `marketplace/support-matrix.md`: `scripts/marketplace sync` generates them.
+   hand-edit `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`,
+   `.agents/plugins.json`, or `marketplace/support-matrix.md`: `scripts/marketplace sync` generates them.
 4. **Regenerate and validate.** Run `scripts/marketplace sync`, then `scripts/marketplace validate`
    — both must succeed before the directory is deleted, so a bad edit is caught while it's still easy
    to undo.

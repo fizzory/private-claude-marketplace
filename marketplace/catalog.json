@@ -17,15 +17,6 @@
       }
     },
     {
-      "name": "loom",
-      "path": "plugins/loom",
-      "category": "Developer Tools",
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_INSTALL"
-      }
-    },
-    {
       "name": "tmux-design",
       "path": "plugins/tmux-design",
       "category": "Developer Tools",

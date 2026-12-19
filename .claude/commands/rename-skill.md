@@ -9,7 +9,7 @@ allowed-tools: [Bash, Grep, Read, Edit, Skill]
 Rename one skill inside a plugin in this marketplace repo and fix every reference to it in
 the same pass. Arguments provided: $ARGUMENTS
 
-- `$1` = plugin name (e.g. `mentor`, `loom`). Required.
+- `$1` = plugin name (e.g. `mentor`, `tmux-design`). Required.
 - `$2` = current skill directory name (e.g. `mentor-plan`). Required.
 - `$3` = new skill directory name (e.g. `plan`). Required.
 

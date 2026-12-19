@@ -1,6 +1,6 @@
 ---
 name: instruction-hygiene
-description: Prune the instruction debt a change just created in this marketplace repo — text that went stale, got duplicated, started contradicting another rule, or now costs context on every run without changing any decision. Anchors on the git diff, dispatches read-only instruction-hygiene-auditor agents by lens, auto-applies mechanical fixes (dead references, missed renames, narrative that belongs in references/rationale.md) and asks before deleting or merging any actual rule. Run it before every commit, ship, or publish touching plugins/<name>/, .claude/, CLAUDE.md, or AGENTS.md — including when /loom:publish-plugin, /loom:learn, /loom:audit-plugin or /mentor:ship is driving the release. Triggers include "clean up the instructions before publishing", "any stale or duplicate rules after this change", "this skill contradicts itself now", "SKILL.md got bloated", "/prune-instructions".
+description: Prune the instruction debt a change just created in this marketplace repo — text that went stale, got duplicated, started contradicting another rule, or now costs context on every run without changing any decision. Anchors on the git diff, dispatches read-only instruction-hygiene-auditor agents by lens, auto-applies mechanical fixes (dead references, missed renames, narrative that belongs in references/rationale.md) and asks before deleting or merging any actual rule. Run it before every commit, ship, or publish touching plugins/<name>/, .claude/, CLAUDE.md, or AGENTS.md — including when /mentor:ship or scripts/marketplace publish is driving the release. Triggers include "clean up the instructions before publishing", "any stale or duplicate rules after this change", "this skill contradicts itself now", "SKILL.md got bloated", "/prune-instructions".
 ---
 
 # Instruction Hygiene — prune what the change made stale, duplicate, conflicting, or too heavy
@@ -31,7 +31,7 @@ mechanical fixes and asking before it deletes anything that constrains behavior.
    touched `.claude/**` or `CLAUDE.md` runs `scripts/verify-plugin-edits --root` as step 2,
    which runs the repo's own hook suites (`.claude/hooks/tests/*.sh`); nothing mechanical reads
    `AGENTS.md`. Mixed changes run `<plugin>` for each touched plugin plus `--root`.
-3. `git commit` / `/loom:publish-plugin`.
+3. `git commit` / `scripts/marketplace publish`.
 
 That order is not cosmetic: this pass edits instruction files, so running it *after* validation
 ships edits nothing checked. See `references/rationale.md` → **Order in the chain**.
@@ -145,8 +145,8 @@ about whether a rule is worth keeping:
 - Anything a **test, eval, or hook references** — the text is load-bearing by construction.
 - Anything carrying an **incident story**: "this happened in practice", a version, a commit SHA,
   a measured cost. Those sentences were bought with a failure.
-- Trimming a manifest or frontmatter **`description`** — `publish-plugin` owns those and their
-  length rules.
+- Trimming a manifest or frontmatter **`description`** — `skill-creator` and
+  `scripts/marketplace` own those and their validation rules.
 - Any edit inside an `AGENTS.md` `## <Plugin> core concept` section, even one a SAFE class
   would cover — a pinned concept changes only deliberately (`AGENTS.md` → "Plugin core
   concepts"), and a headless run never amends one.
@@ -187,15 +187,14 @@ one not attempted — the report then certifies hygiene the corpus doesn't have.
 - Every question stands on its own: quote the text and name the file inline. The user must never
   have to leave the question to find out what they are approving.
 - **Zero selection is a valid outcome** — apply nothing, report the findings, continue to ship.
-- **Unattended callers never prompt.** When the driving flow says it is headless (`learn --headless`,
-  the daily runner), apply the SAFE fixes and report every CONFIRM finding **unapplied** — in the
+- **Unattended callers never prompt.** When the driving flow is headless automation,
+  apply the SAFE fixes and report every CONFIRM finding **unapplied** — in the
   release's commit body when a publish flow is driving. Blocking a run nobody is watching loses the
   release, and applying a rule deletion nobody approved is worse than leaving the debt one more day.
 
 **Never `git add`, never `git commit`, never `git push`** from this pass. It leaves edits in the
 working tree for the release flow to stage narrowly; whole-directory staging in this repo has
-already swallowed unrelated in-flight work (`CLAUDE.md` → "Git staging safety around loom
-automation").
+already swallowed unrelated in-flight work (`CLAUDE.md` → "Git staging safety").
 
 ## Step 6 — Verify the prune
 

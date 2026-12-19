@@ -1,6 +1,5 @@
 {
   "enabledPlugins": {
-    "loom@private-marketplace": true,
     "skill-creator@claude-plugins-official": true,
     "mentor@private-marketplace": true
   },

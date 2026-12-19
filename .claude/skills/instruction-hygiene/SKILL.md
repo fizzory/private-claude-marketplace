@@ -1,6 +1,6 @@
 ---
 name: instruction-hygiene
-description: Prune the instruction debt a change just created in this marketplace repo — text that went stale, got duplicated, started contradicting another rule, or now costs context on every run without changing any decision. Anchors on the git diff, dispatches read-only instruction-hygiene-auditor agents by lens, auto-applies mechanical fixes (dead references, missed renames, narrative that belongs in references/rationale.md) and asks before deleting or merging any actual rule. Run it before every commit, ship, or publish touching plugins/<name>/, .claude/, CLAUDE.md, or AGENTS.md — including when /loom:publish-plugin, /loom:learn, /loom:audit-plugin or /mentor:ship is driving the release. Triggers include "clean up the instructions before publishing", "any stale or duplicate rules after this change", "this skill contradicts itself now", "SKILL.md got bloated", "/prune-instructions".
+description: Prune the instruction debt a change just created in this marketplace repo — text that went stale, got duplicated, started contradicting another rule, or now costs context on every run without changing any decision. Anchors on the git diff, dispatches read-only instruction-hygiene-auditor agents by lens, auto-applies mechanical fixes (dead references, missed renames, narrative that belongs in references/rationale.md) and asks before deleting or merging any actual rule. Run it before every commit, ship, or publish touching plugins/<name>/, .claude/, CLAUDE.md, or AGENTS.md — including when /mentor:ship or scripts/marketplace publish is driving the release. Triggers include "clean up the instructions before publishing", "any stale or duplicate rules after this change", "this skill contradicts itself now", "SKILL.md got bloated", "/prune-instructions".
 ---
 
 # Instruction Hygiene — prune what the change made stale, duplicate, conflicting, or too heavy
@@ -31,7 +31,7 @@ mechanical fixes and asking before it deletes anything that constrains behavior.
    touched `.claude/**` or `CLAUDE.md` runs `scripts/verify-plugin-edits --root` as step 2,
    which runs the repo's own hook suites (`.claude/hooks/tests/*.sh`); nothing mechanical reads
    `AGENTS.md`. Mixed changes run `<plugin>` for each touched plugin plus `--root`.
-3. `git commit` / `/loom:publish-plugin`.
+3. `git commit` / `scripts/marketplace publish`.
 
 That order is not cosmetic: this pass edits instruction files, so running it *after* validation
 ships edits nothing checked. See `references/rationale.md` → **Order in the chain**.
@@ -194,8 +194,7 @@ one not attempted — the report then certifies hygiene the corpus doesn't have.
 
 **Never `git add`, never `git commit`, never `git push`** from this pass. It leaves edits in the
 working tree for the release flow to stage narrowly; whole-directory staging in this repo has
-already swallowed unrelated in-flight work (`CLAUDE.md` → "Git staging safety around loom
-automation").
+already swallowed unrelated in-flight work (`CLAUDE.md` → "Git staging safety").
 
 ## Step 6 — Verify the prune
 

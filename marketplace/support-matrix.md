@@ -10,19 +10,9 @@ Generated from `plugins/*/capabilities.json` by `scripts/marketplace sync`. Do n
 | mentor | multi-enhanced | delivery | Supported | Supported | Supported | Planning reads the software-change reference through skills/planning/references/playbooks.md. Without slash-command facades use the host's shell and approval flow; without subagents the pre-merge grade is self-graded and says so. |
 | mentor | multi-enhanced | visual-artifacts | Supported | Supported | Supported | Write the local HTML review page under .mentor (pinned CDN scripts allowed); hosted Artifact publication is optional. |
 | mentor | multi-enhanced | governance | Supported | Supported | Supported | Persist project principles in .mentor/constitution.md. |
-| loom | host-specialized | publish-plugin | Supported | Supported | Supported | Run scripts/marketplace directly from the marketplace repository. |
-| loom | host-specialized | session-learning | Supported | Unsupported | Unsupported | Export or supply the source session explicitly and maintain the resulting plugin with the portable publish workflow. |
-| loom | host-specialized | scheduled-automation | Supported | Unsupported | Unsupported | Use the host scheduler (such as Antigravity /schedule or /automation) and reporting tools directly; Loom's bundled runner currently invokes Claude Code. |
 | tmux-design | multi-core | console | Supported | Supported | Supported | Use the same tmux CLI and bundled renderer scripts through the portable skill. |
 | tmux-design | multi-core | decorate | Supported | Supported | Supported | Use the same named themes and bundled renderer scripts through the portable skill. |
 
 ## Active portability waivers
 
-### loom
-
-- Owner: NTBX
-- Review by: 2026-12-31
-- Missing capability: A host-neutral supplied-session import format and runner adapters for Codex and Antigravity.
-- Fallback: Use publish-plugin on Claude Code, Codex, or Antigravity; run harvest, learning, and scheduled automation from Claude Code until the host adapters ship.
-- Exit criteria: Codex and Antigravity can ingest an explicit session bundle, run the learning loop without Claude transcript paths, and pass an isolated automation fixture.
-- Rationale: Loom's session ingestion and unattended runner depend on Claude Code transcript, SessionEnd hook, and CLI contracts; marketplace publishing is already portable across Claude Code, Codex, and Antigravity.
+None.

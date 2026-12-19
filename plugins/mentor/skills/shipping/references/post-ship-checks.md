@@ -50,7 +50,7 @@ if [ -f "$repo_root/.claude-plugin/marketplace.json" ]; then
     bump="$(git -C "$repo_root" log -1 --format=%H -- "plugins/$name/.claude-plugin/plugin.json")"
     [ -n "$bump" ] || continue
     if [ -n "$(git -C "$repo_root" log --format=%H "$bump..HEAD" -- "plugins/$name/")" ]; then
-      echo "$name is still at $(jq -r .version "$pj") — not released; run /loom:publish-plugin"
+      echo "$name is still at $(jq -r .version "$pj") — not released; run scripts/marketplace publish $name --bump <patch|minor|major>"
     fi
   done
 fi

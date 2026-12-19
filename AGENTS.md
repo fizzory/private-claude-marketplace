@@ -31,8 +31,8 @@ hooks, and UI integrations are adapters.
 
 A plugin's core concept is its governing contract, pinned in this file as
 `## <Plugin> core concept`. It binds every change and every maintenance pass under
-`plugins/<name>/`, whether made by hand or by automation (`/loom:learn`, `/loom:harvest`,
-`/loom:audit-plugin`, publish flows).
+`plugins/<name>/`, whether made by hand or by automation (retrospectives, automated
+skill updates, publish flows).
 
 - **Read it before you change the plugin.** Every skill, hook, command, script, eval, and
   doc you touch must follow each numbered rule; a lesson or fix that cannot be expressed

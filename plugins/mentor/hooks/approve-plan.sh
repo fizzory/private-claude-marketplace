@@ -78,7 +78,8 @@ fi
 plans_dir="$(mentor_plans_dir "$repo_root")"
 
 wt_id="$(mentor_worktree_id "$cwd")"
-this_session="${CLAUDE_CODE_SESSION_ID:-nosession}"
+this_session="$(mentor_session_id)"
+this_session="${this_session:-nosession}"
 own_marker="$(mentor_plan_marker "$plans_dir" "$wt_id")"
 legacy_marker="${plans_dir}/.planning"
 

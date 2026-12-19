@@ -77,7 +77,8 @@ marker="$(mentor_plan_marker "$plans_dir" "$wt_id")"
 legacy_marker="$(mentor_plan_marker "$plans_dir" "")"
 toplevel="$(git -C "$(pwd)" rev-parse --show-toplevel 2>/dev/null || true)"
 state_dir="$(mentor_state_dir "$repo_root")"
-this_session="${CLAUDE_CODE_SESSION_ID:-nosession}"
+this_session="$(mentor_session_id)"
+this_session="${this_session:-nosession}"
 
 begin_locked() {
   if [ -n "$target_slug" ]; then

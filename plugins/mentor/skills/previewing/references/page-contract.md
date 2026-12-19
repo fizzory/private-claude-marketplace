@@ -36,7 +36,7 @@ bash "$scripts/assemble.sh" "$review_dir"    # reads _ids.md, _plan.md and _part
 
 It orders cards by use case, then by their order in `_ids.md`, and each card's hops by its hop lines. It exits
 1 naming any part `_ids.md` calls for that is missing, and it records the page's size and hash in
-`_built.md` (`open-page.sh` records `end:`). It deletes nothing: the writer deletes the parts of anything retired in `_ids.md` before assembling (`SKILL.md` §7 step 3), because it draws `30-architecture.html`, `50-data.html` and every style file that exists. A page built by an older
+`_built.md` (`open-page.sh` records `end:`). It deletes nothing: the writer deletes the parts of anything retired in `_ids.md` before assembling ([revisions.md](revisions.md) → "Regenerate only what changed" step 3), because it draws `30-architecture.html`, `50-data.html` and every style file that exists. A page built by an older
 contract is rebuilt whole; its ids are kept.
 
 ## 2. Fragment rules and the counting rule

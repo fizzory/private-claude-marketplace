@@ -37,7 +37,7 @@ stop_locked() {
     if [ ! -f "$dir/evidence/synthesis.md" ]; then phase="rebuild the session and review it"
     elif [ ! -f "$dir/verdicts/goal.md" ]; then phase="apply the accepted changes, deliver one PR per repository, then grade once"
     else phase="close the record and send the retro report"; fi
-    reason="continue retro $slug: $phase (Claude session ${session:0:8}). Follow the retrospective skill."
+    reason="continue retro $slug: $phase (${MENTOR_HOST_LABEL:-Claude} session ${session:0:8}). Follow the retrospective skill."
     jq -n --arg r "$reason" '{decision:"block",reason:$r}'
     return 0
   fi
@@ -45,7 +45,7 @@ stop_locked() {
     awk -F'\t' '$1 == "STEP" && $5 == 0 && !found { print $2; found=1 }')"
   where="next step $next"
   if [ -z "$next" ]; then where="grade Verification, write Done review, then grade the Goal check and deliver"; fi
-  reason="continue $slug: $where (Claude session ${session:0:8}). Follow planning's After Proceed and verifier-contract.md."
+  reason="continue $slug: $where (${MENTOR_HOST_LABEL:-Claude} session ${session:0:8}). Follow planning's After Proceed and verifier-contract.md."
   jq -n --arg r "$reason" '{decision:"block",reason:$r}'
 }
 

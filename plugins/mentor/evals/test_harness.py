@@ -967,6 +967,47 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(h.command_reads("rg 'software-change.md' .agents/skills"), [])
         self.assertEqual(h.command_reads("echo planning/references/playbooks.md"), [])
 
+    def test_antigravity_staging_isolation_reads_and_boundary_scoring(self):
+        with patch.dict(os.environ, {'ANTIGRAVITY_CONVERSATION_ID': 'parent-conv', 'PLUGIN_ROOT': '/bad'}):
+            cmd, env = h.child_command('request', '', 'antigravity', True)
+            self.assertEqual(cmd[:3], ['agy', '-p', 'request'])
+            self.assertIn('--output-format', cmd)
+            self.assertIn('--no-server', cmd)
+            self.assertNotIn('--model', cmd)
+            self.assertNotIn('ANTIGRAVITY_CONVERSATION_ID', env)
+            self.assertNotIn('PLUGIN_ROOT', env)
+        root = self.root / 'agy-proj'
+        h.stage_project(root, {skill: 'desc' for skill in h.SKILLS}, 'antigravity', self.case)
+        self.assertTrue((root / 'AGENTS.md').exists())
+        self.assertTrue((root / '.agents/skills/planning/references/playbooks.md').exists())
+
+        events = []
+        step = 1
+        for relative in ['planning/SKILL.md'] + self.case['expected_reads']:
+            path = root / '.agents/skills' / relative
+            events.append(dict(event='step_update', step_update=dict(
+                step_index=step, state='ACTIVE', step_type='tool', tool_name='read_file',
+                tool_info=dict(name='read_file', parameters=dict(Path=str(path))))))
+            events.append(dict(event='step_update', step_update=dict(
+                step_index=step, state='DONE', step_type='tool', tool_name='read_file',
+                tool_info=dict(name='read_file', parameters=dict(Path=str(path)), output='10 lines, 200 bytes'))))
+            step += 1
+        events.append(dict(event='result', result=dict(
+            status='SUCCESS',
+            response='EVAL_SELECTION {"delivery_owner":"software-change","history_to_recheck":[]}')))
+        result = h.score_case(self.case, h.observe_transcript(encode(events), root, 'antigravity'))
+        self.assertTrue(result['pass'], result['failures'])
+
+        # Failed read_file does not credit a read; write_file breaches selection boundary.
+        bad = copy.deepcopy(events)
+        bad[3]['step_update']['state'] = 'ERROR'
+        bad[3]['step_update']['tool_info'] = dict(name='read_file', parameters=bad[3]['step_update']['tool_info']['parameters'], error=dict(type='TOOL_ERROR', message='missing'))
+        self.assertFalse(h.score_case(self.case, h.observe_transcript(encode(bad), root, 'antigravity'))['pass'])
+        mutated = events[:-1] + [dict(event='step_update', step_update=dict(
+            step_index=99, state='DONE', step_type='tool', tool_name='write_file',
+            tool_info=dict(name='write_file', parameters=dict(Path=str(root / 'x.md')))))] + events[-1:]
+        self.assertFalse(h.score_case(self.case, h.observe_transcript(encode(mutated), root, 'antigravity'))['pass'])
+
     def test_mirrored_behaviour_cases_and_preserved_routing_cases(self):
         behaviour = json.loads((HERE / 'behaviour.json').read_text())['evals']
         selection = {case['id'] for case in CASES if 'expected_reads' in case}

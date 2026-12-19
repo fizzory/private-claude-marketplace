@@ -158,5 +158,83 @@ else
   warn "Codex CLI unavailable; skipped Codex host availability check"
 fi
 
+if command -v agy >/dev/null 2>&1; then
+  if python3 - "$plugin_dir" <<'PY'
+import json
+import subprocess
+import sys
+
+plugin_dir = sys.argv[1]
+proc = subprocess.run(
+    ["agy", "plugin", "validate", "--json", plugin_dir],
+    capture_output=True,
+    text=True,
+    check=False,
+)
+try:
+    report = json.loads(proc.stdout)
+except json.JSONDecodeError:
+    sys.stderr.write(proc.stdout + proc.stderr)
+    raise SystemExit(1)
+
+allowed_multi_tool = {"commands", "hooks/hooks.json", "plugin.json"}
+manifest = report.get("manifest", "")
+unexpected = []
+for finding in report.get("findings", []):
+    severity = finding.get("severity")
+    file_path = finding.get("file", "")
+    if severity == "error":
+        unexpected.append(finding)
+    elif severity == "warning":
+        if file_path in allowed_multi_tool and (file_path != "plugin.json" or manifest != "plugin.json"):
+            continue
+        unexpected.append(finding)
+
+if unexpected:
+    for item in unexpected:
+        print(
+            f"agy validate [{item.get('severity')}] {item.get('file')}: {item.get('message')}",
+            file=sys.stderr,
+        )
+    raise SystemExit(1)
+PY
+  then
+    pass "Antigravity manifest and component validation"
+  else
+    fail "Antigravity manifest and component validation"
+  fi
+  agy_smoke_root="$(make_smoke_root)"
+  if (
+    mkdir -p "$agy_smoke_root/home"
+    env HOME="$agy_smoke_root/home" agy plugin install "$plugin_dir" >/dev/null
+    env HOME="$agy_smoke_root/home" agy plugin list --json | python3 -c '
+import json
+import sys
+
+expected_name = sys.argv[1]
+expected_version = json.load(open(sys.argv[2], encoding="utf-8"))["version"]
+expected_hooks = json.load(open(sys.argv[3], encoding="utf-8"))["hosts"]["antigravity"]["hooks"]
+items = json.load(sys.stdin)
+matches = [item for item in items if item.get("name") == expected_name]
+assert len(matches) == 1, items
+plugin = matches[0]
+assert plugin.get("enabled") is True, plugin
+assert plugin.get("version") == expected_version, plugin
+assert plugin.get("skills"), plugin
+if expected_hooks:
+    assert plugin.get("hooks"), plugin
+else:
+    assert not plugin.get("hooks"), plugin
+' "$plugin_name" "$plugin_dir/plugin.json" "$plugin_dir/capabilities.json"
+  ); then
+    pass "Antigravity clean-cache plugin install"
+  else
+    fail "Antigravity clean-cache plugin install"
+  fi
+  remove_smoke_root "$agy_smoke_root"
+else
+  warn "Antigravity CLI unavailable; skipped Antigravity host validation"
+fi
+
 printf 'RESULT plugin=%s pass=%s warn=%s fail=%s\n' "$plugin_name" "$pass_count" "$warn_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

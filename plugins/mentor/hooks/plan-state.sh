@@ -153,6 +153,7 @@ set -euo pipefail
 
 hook_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${hook_dir}/lib/state.sh"
+CURRENT_SESSION="$(mentor_session_id)"
 
 # record_plan_write <plan_md> — hash-only merge shared by record-write and tick.
 # Keep this write behind the CLI: PostToolUse calls record-write rather than
@@ -326,13 +327,13 @@ if [ "$sub" = "ensure-dir" ]; then
   esac
   # Parent/review directories are also mutations: protect worktree admission even
   # when no particular plan slug is encoded in the path.
-  mentor_run_guard_locked "$ed_mdir" "$ed_slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" admit || exit 1
+  mentor_run_guard_locked "$ed_mdir" "$ed_slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" admit || exit 1
   mentor_ensure_private_dir "$ed_mdir" "$ed_canon"
   if [ -n "$ed_wt_id" ]; then
-    mentor_plan_state_write "$ed_canon" --owner "$ed_wt_id" --owner-session "${CLAUDE_CODE_SESSION_ID:-}"
+    mentor_plan_state_write "$ed_canon" --owner "$ed_wt_id" --owner-session "$CURRENT_SESSION"
   fi
   if [ -n "$ed_slug" ]; then
-    mentor_run_activity_locked "$ed_mdir" "$ed_slug" "${CLAUDE_CODE_SESSION_ID:-}" || exit 1
+    mentor_run_activity_locked "$ed_mdir" "$ed_slug" "$CURRENT_SESSION" || exit 1
   fi
   echo "$ed_canon"
   exit 0
@@ -390,7 +391,7 @@ if [ "$sub" = "relocate" ]; then
     echo "[mentor plan-state] relocate: source and destination are the same directory — nothing to do." >&2
     exit 1
   fi
-  mentor_run_guard_locked "$rl_mdir" "$rl_slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" admit || exit 1
+  mentor_run_guard_locked "$rl_mdir" "$rl_slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" admit || exit 1
   if [ -e "$rl_dst" ]; then
     echo "[mentor plan-state] relocate refuses — ${rl_dst} already exists. Pick a different slug in the destination, or remove/merge it by hand first." >&2
     exit 1
@@ -420,7 +421,7 @@ if [ "$sub" = "relocate" ]; then
   rl_existing="$(mentor_plan_state_stored "$rl_dst")"
   rl_write_args=(--state "${rl_existing:-draft}" --note "$(mentor_plan_state_field "$rl_dst" note)")
   if [ -n "$rl_wt_id" ]; then
-    rl_write_args+=(--owner "$rl_wt_id" --owner-session "${CLAUDE_CODE_SESSION_ID:-}")
+    rl_write_args+=(--owner "$rl_wt_id" --owner-session "$CURRENT_SESSION")
   fi
   mentor_plan_state_write "$rl_dst" "${rl_write_args[@]}"
   echo "[mentor plan-state] ${rl_slug}: relocated from ${rl_src_canon} → ${rl_dst}; re-owned to this worktree ($(mentor_plan_effective_state "$rl_dst"))."
@@ -1030,7 +1031,7 @@ case "$sub" in
       ttl="$5"
       case "$ttl" in ''|*[!0-9]*) echo '[mentor plan-state] TTL must be measured in whole minutes.' >&2; exit 1 ;; esac
     fi
-    _mentor_run_locked wait "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$3" "$ttl" || exit 1
+    _mentor_run_locked wait "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$3" "$ttl" || exit 1
     ;;
 
   begin-run)
@@ -1045,8 +1046,8 @@ case "$sub" in
       exit 1
     fi
     shift
-    mentor_run_claim_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" "$@" || exit 1
-    case "${CLAUDE_CODE_SESSION_ID:-}" in
+    mentor_run_claim_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" "$@" || exit 1
+    case "$CURRENT_SESSION" in
       ''|nosession) ;;
       *) echo "  run: marker written — the Stop hook keeps this session going while ${slug} is in_progress" ;;
     esac
@@ -1058,7 +1059,7 @@ case "$sub" in
     require_jq
     plan_dir="${plans_dir}/${slug}"
     init_wt_id="$(mentor_worktree_id "$(pwd)")"
-    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$init_wt_id" admit || exit 1
+    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$init_wt_id" admit || exit 1
     # Collision check reads whatever owner is currently on record, BEFORE the
     # last-init-wins re-stamp below overwrites it.
     warn_same_slug_collision "$plan_dir" "$init_wt_id" "$plans_dir"
@@ -1072,7 +1073,7 @@ case "$sub" in
     # a plan resumed in a different worktree. Skipped entirely when wt-id is empty
     # (no git / bare repo / etc.) — same fail-soft convention as everywhere else here.
     if [ -n "$init_wt_id" ]; then
-      write_args+=(--owner "$init_wt_id" --owner-session "${CLAUDE_CODE_SESSION_ID:-}")
+      write_args+=(--owner "$init_wt_id" --owner-session "$CURRENT_SESSION")
     fi
     deps_summary=""
     if [ -n "$deps" ]; then
@@ -1119,7 +1120,7 @@ case "$sub" in
     fi
     require_jq
     plan_dir="${plans_dir}/${slug}"
-    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" || exit 1
+    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" || exit 1
     before="$(mentor_plan_effective_state "$plan_dir")"
     # Freshness for the reminders below is judged off this STORED read, not `before`
     # above — `before` is effective (max of stored, tick-derived) and self-heals to
@@ -1132,7 +1133,7 @@ case "$sub" in
     # Stored terminal transitions close the run; tick-inferred closure never does.
     # A paused approved run retains its marker and all but its background wait.
     if [ "$(mentor_plan_state_stored "$plan_dir")" = "$state" ]; then
-      mentor_run_finish_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" || exit 1
+      mentor_run_finish_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" || exit 1
     fi
     after="$(mentor_plan_effective_state "$plan_dir")"
     echo "[mentor plan-state] ${slug}: ${before} → ${after}${note:+  (${note})}"
@@ -1167,7 +1168,7 @@ case "$sub" in
     require_slug "$slug"
     require_jq
     plan_dir="${plans_dir}/${slug}"
-    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" || exit 1
+    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" || exit 1
     clean_deps=()
     IFS=',' read -r -a raw_deps <<<"$depstr"
     for x in "${raw_deps[@]:-}"; do
@@ -1203,7 +1204,7 @@ case "$sub" in
         echo "[mentor plan-state] record-write: no plan.md at ${plan_md}." >&2
         exit 1
       fi
-      mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" || exit 1
+      mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" || exit 1
       record_plan_write "$plan_md"
     fi
     ;;
@@ -1230,7 +1231,7 @@ case "$sub" in
       echo "[mentor plan-state] tick: no plan.md at ${plan_md}." >&2
       exit 1
     fi
-    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" "$(mentor_worktree_id "$PWD")" || exit 1
+    mentor_run_guard_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" "$(mentor_worktree_id "$PWD")" || exit 1
     if [ "$(mentor_plan_drift "$plan_md")" = changed ]; then
       echo "plan.md changed since mentor last wrote it — read it before editing it further"
     fi
@@ -1671,7 +1672,7 @@ esac
 
 case "$sub" in
   init|set|set-deps|tick|record-write)
-    mentor_run_activity_locked "${plans_dir%/plans}" "$slug" "${CLAUDE_CODE_SESSION_ID:-}" || exit 1
+    mentor_run_activity_locked "${plans_dir%/plans}" "$slug" "$CURRENT_SESSION" || exit 1
     ;;
 esac
 exit 0

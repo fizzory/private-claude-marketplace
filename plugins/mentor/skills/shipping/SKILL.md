@@ -129,68 +129,21 @@ it after the push means a cherry-pick/branch-reset recovery.
 
 ## Step 2 — Pre-flight clean check
 
-```bash
-# Re-derive: every Step here is a separate Bash call, so Step 1's variables are gone.
-# `git -C ""` silently falls back to cwd, so an unset $repo_root looks fine and isn't.
-repo_root="$(git rev-parse --show-toplevel)"
-branch="$(git -C "$repo_root" rev-parse --abbrev-ref HEAD)"
-base="$(git -C "$repo_root" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')"
-[ -n "$base" ] || base="$branch"
-
-# --untracked-files=no on purpose: untracked files cannot be pushed, so they cannot reach
-# the PR — blocking on them protects nothing, while permanently bricking ship in any repo
-# that keeps local artifacts around (a tool's .temp/, .venv, a cache dir). This gate still
-# blocks staged adds and unmerged paths; the exemption is narrowly "never `git add`ed".
-dirty="$(git -C "$repo_root" status --porcelain --untracked-files=no)"
-[ -n "$dirty" ] && {
-  printf '%s\n' "$dirty" >&2   # name them; else the user re-runs status
-  echo "Working tree has uncommitted changes. Commit or stash them, then re-invoke /mentor:ship." >&2
-
-  # A marketplace repo publishes a plugin through its own release flow, not through ship,
-  # and "the implementation just finished, nothing committed yet" is exactly the moment
-  # ship gets invoked — so this has to look at the DIRTY tree, not a committed range. When
-  # every dirty path under plugins/ names the same plugin (paths outside plugins/ don't
-  # disqualify this — publish-plugin stages only plugins/<name>/, so it ignores them same
-  # as ship would), that plugin is very likely what the user actually wants shipped, and
-  # /loom:publish-plugin already commits + bumps + pushes it in one pass. ship still aborts
-  # here either way — this only changes what the abort tells the user to do next, never
-  # what ship does itself. Scoped to branch == base: publish-plugin pushes to the repo's
-  # default branch, so the redirect is wrong advice from a feature branch.
-  if [ -f "$repo_root/.claude-plugin/marketplace.json" ] && [ "$branch" = "$base" ]; then
-    plugin="$(printf '%s\n' "$dirty" | sed -n 's#^.. plugins/\([^/]*\)/.*#\1#p' | sort -u)"
-    [ "$(printf '%s\n' "$plugin" | grep -c .)" = 1 ] &&
-      echo "This is a change to plugins/$plugin/ — /loom:publish-plugin commits, bumps and pushes it in one pass; that may be the better fit than a manual commit here." >&2
-  fi
-  exit 1
-}
-
-# Untracked paths are REPORTED, never staged, never blocking. Persist this listing — Step 3
-# is a separate Bash call and needs it as the baseline for telling simplify's new files from
-# pre-existing local junk. A deterministic /tmp path, not `.mentor/`: that tree's own
-# gitignore only allowlists `config.json`/`constitution.md`, and a repo that has never used
-# mentor's planning surface may have no `.mentor/` at all — writing there would create it as
-# a side effect of a plain ship. Truncate unconditionally: a stale baseline left over from an
-# earlier, unrelated ship run must never leak into this one.
-baseline="${TMPDIR:-/tmp}/mentor-ship-untracked-$(printf '%s' "$repo_root" | cksum | cut -d' ' -f1)"
-git -C "$repo_root" ls-files --others --exclude-standard | tee "$baseline"
-```
+Run the clean-check and untracked-baseline script in
+[references/git-recipes-and-failures.md](references/git-recipes-and-failures.md#step-2--clean-check-and-untracked-baseline-script).
+It re-derives `repo_root`, `branch`, and `base`, blocks only on tracked/staged/unmerged
+dirt (`--untracked-files=no`), prints a `/loom:publish-plugin` hint when dirty changes on
+`$base` belong to one plugin in a marketplace repo, and records pre-existing untracked
+paths to a deterministic `/tmp` baseline file (never `.mentor/`).
 
 One exception worth a question: if an untracked path sits under a directory that also
-appears in `git diff --name-only "origin/${base}"...HEAD`, that is the "forgot to
-`git add` the new module" case — the only untracked state that can actually break the PR.
-Ask via `AskUserQuestion` before continuing (plan run: still asks — always-pause, an
-unattributable working-tree change; playbook §3). Otherwise say what you saw and move on;
-never `git add` an untracked path to satisfy this step.
+appears in `git diff --name-only "origin/${base}"...HEAD` ("forgot to `git add` the new
+module"), ask via `AskUserQuestion` before continuing (plan run: still asks — always-pause,
+playbook §3). Otherwise report untracked paths and continue; never `git add` them.
 
-**Abort means abort (standalone).** (plan run: #plan-run)
-Never branch, stage, commit, or stash on the user's behalf
-to get past this gate — the exit belongs to the user, and a hand-sorted commit
-ship invented is the one commit it must never author. **This is not Step 3's
-territory below** — Step 3's auto-commit-without-prompting is scoped narrowly to
-files `simplify` itself just created in this same turn; it never licenses
-committing whatever Step 2 finds dirty here, however similar the shape looks. A
-dirty tree at this gate is work this skill cannot classify — it did not watch it
-being made, and only the user knows whether it belongs in this ship.
+**Abort means abort (standalone).** (plan run: #plan-run) Never branch, stage, commit, or
+stash on the user's behalf to clear Step 2 — Step 3's auto-commit applies narrowly to files
+`simplify` itself just touched in this turn, never to pre-existing dirty work here.
 
 ## Step 3 — Run `/simplify`
 
@@ -211,51 +164,16 @@ Keep the /simplify call in-thread: a wrapping `Agent` delegate commits its own r
 returns 'done', so the clean check, out-of-scope question and Step 4/5 gates never run.
 (why: `references/rationale.md` → **Step 3 — why /simplify stays in-thread**)
 
-After it returns:
+After it returns, re-run the clean check including newly created untracked files using the
+scope-diff script in
+[references/git-recipes-and-failures.md](references/git-recipes-and-failures.md#step-3--post-simplify-scope-diff-script)
+(it subtracts Step 2's `/tmp` baseline using `ls-files --others --exclude-standard`,
+failing open with a warning if the baseline is missing):
 
-1. **Re-run the clean check** — simplify may have edited files. Step 2's
-   `--untracked-files=no` exemption is for the **blocking gate only**; untracked files
-   belong in the comparison here, because simplify can create them.
-2. Then, if anything is dirty:
-
-   ```bash
-   # Re-derive: separate Bash call again — see Step 2.
-   repo_root="$(git rev-parse --show-toplevel)"
-   base="$(git -C "$repo_root" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-   [ -n "$base" ] || base="$(git -C "$repo_root" rev-parse --abbrev-ref HEAD)"
-   feature_files="$(git -C "$repo_root" diff --name-only "origin/${base}...HEAD" | sort -u)"
-   # Braces + the pipe INSIDE the substitution. `v=$(a; b) | sort -u` pipes the
-   # assignment's stdout to sort and runs the whole thing in a subshell, so v is
-   # never set in this shell at all — the comparison below then silently sees nothing.
-   tracked_diff="$(git -C "$repo_root" diff --name-only HEAD | sort -u)"
-
-   # Subtract Step 2's baseline from the untracked side only — tracked_diff can't contain
-   # a pre-existing file (it was never dirty against HEAD to begin with). Same deterministic
-   # path as Step 2's write; a missing baseline (Step 2 didn't run this turn) fails OPEN with
-   # a warning rather than silently trusting a stale one from an earlier ship — reusing a
-   # stale baseline would hide genuinely new untracked files, the opposite and worse failure.
-   baseline="${TMPDIR:-/tmp}/mentor-ship-untracked-$(printf '%s' "$repo_root" | cksum | cut -d' ' -f1)"
-   if [ -f "$baseline" ]; then
-     new_untracked="$(comm -13 <(sort -u "$baseline") <(git -C "$repo_root" ls-files --others --exclude-standard | sort -u))"
-   else
-     echo "WARNING: no Step 2 baseline found — treating every untracked file as new." >&2
-     new_untracked="$(git -C "$repo_root" ls-files --others --exclude-standard | sort -u)"
-   fi
-   simplify_files="$(printf '%s\n%s\n' "$tracked_diff" "$new_untracked" | sort -u)"
-   ```
-
-   Only untracked paths that were **not** already in Step 2's baseline are simplify's
-   output. Pre-existing local junk must never reach the "include all" option — that is how
-   a directory nobody meant to commit gets committed. Use the same
-   `ls-files --others --exclude-standard` in both places; `git status --porcelain` collapses
-   a directory to `?? dir/` while `ls-files` enumerates the files inside it, so mixing the
-   two makes the difference meaningless.
-   - If every dirty file is in the feature scope: **auto-commit without
-     prompting** — `chore(simplify): refactor before ship` — and surface
-     `git diff HEAD~1 --stat` in the ship summary.
-   - If any file is OUTSIDE the scope: show the list and ask via
-     `AskUserQuestion`: include in-scope only (Recommended) / include all / abort.
-     (plan run: #plan-run)
+- Every dirty file in the feature scope: **auto-commit without prompting** —
+  `chore(simplify): refactor before ship` — and surface `git diff HEAD~1 --stat`.
+- Any file outside the feature scope: show the list and ask via `AskUserQuestion`: include
+  in-scope only (Recommended) / include all / abort (plan run: #plan-run).
 
 **Re-entry.** simplify runs its own numbered steps and its own agents, and it runs
 long — dozens of tool calls, all of them someone else's flow. When it returns you are
@@ -390,28 +308,12 @@ and names this file for the user to attach (see
 
 ### 5B — Push to upstream
 
-```bash
-# Re-derive (separate Bash call again — see Step 2).
-repo_root="$(git rev-parse --show-toplevel)"
-branch="$(git -C "$repo_root" rev-parse --abbrev-ref HEAD)"
-git -C "$repo_root" push -u origin "$branch"
-```
-
-**Either target:** the two rejections have opposite fixes — read which one git printed,
-don't pattern-match the server's wording (it differs per host).
-`! [rejected] … (non-fast-forward / fetch first)` is git's own fast-forward check: the
-remote moved. Surface it and ask whether to `git pull --rebase origin "$branch"` and
-retry, or stop.
-`! [remote rejected]` means the *server* refused, and no rebase can change that — a
-retry just re-declines. When the reason names a hook or a protected branch
-(`pre-receive hook declined`, `protected branch hook declined`, `GH006`), cut a feature
-branch from the current HEAD (`git switch -c <type>/<slug>`) and redo the push via
-**5A**, so the work lands as a PR/MR into the protected branch. Then, if you were on
-`$base`, `git branch -f "$base" "origin/$base"` — those commits now live on the feature
-branch, and leaving `$base` ahead makes the next ship's `origin/$base...HEAD` diff and
-ahead-count double-count them. Any other remote rejection (`cannot lock ref`, quota):
-surface it and stop — never guess.
-**Never force-push.**
+Push with `git -C "$repo_root" push -u origin "$branch"` (re-deriving `repo_root` and
+`branch` in the call). **Never force-push.** If either 5A or 5B is rejected, distinguish
+`! [rejected]` (non-fast-forward: offer `pull --rebase` + retry or stop) from
+`! [remote rejected]` (server hook / protected branch: cut a feature branch, redo via 5A,
+and reset `$base` to `origin/$base` if on `$base`). Full script and recovery rules:
+[references/git-recipes-and-failures.md](references/git-recipes-and-failures.md#step-5b--push-rejection-recovery).
 
 ## Step 6 — Close the plan's state (post-ship)
 
@@ -450,143 +352,28 @@ parent) or `implemented`.
 
 (plan run: #plan-run)
 
-**Stop here.** Ship's job ends at the open PR/MR. Emit one line in the ship report naming
-where the tail lives: **GitHub + `gh`** → `Watch CI and merge with /mentor:merge`;
-**any other host** — GitLab included, self-hosted GitLab very much included, since
-`/mentor:merge` is scoped to GitHub via `gh` rather than to any particular domain →
-`Watch the pipeline and merge at <URL>`, reusing the URL 5A already surfaced.
-Say plainly that the tail is manual on this host, so the user is choosing to finish
-in the web UI rather than wondering which mentor command they missed.
-Keeping the tail in `/mentor:merge` is what makes it re-enterable after a stalled CI run
-without re-running ship.
+**Stop here.** Ship's job ends at the open PR/MR. Emit one line naming where the tail
+lives: **GitHub + `gh`** → `Watch CI and merge with /mentor:merge`; **any other host**
+(including GitLab / self-hosted GitLab) → `Watch the pipeline and merge at <URL>` (say
+plainly that the tail is manual on this host).
 
-**Do this before anything else in this step: offer to save a hand-supplied test
-command.** Placed first on purpose — buried after the marketplace and
-deploy-artifact checks below, this offer is easy to reach the end of Step 7
-having mentally already closed out ("pushed successfully") and simply never
-run. If Step 4 had to ask the user for a command (the table missed) **and that
-command passed**, offer here to record it as `test_command`, so the next ship
-in this repo reads it instead of asking again. Only a command that actually
-passed is worth saving — Step 4 uses a configured value verbatim, so persisting
-a broken one hands the next ship a bad default it will trust.
+Then run the post-ship checks in
+[references/post-ship-checks.md](references/post-ship-checks.md) in this exact order:
 
-Save it here, after the push, never at Step 4: `.mentor/config.json` is committed, so an
-earlier write would leave the tree dirty at push time and trip the next ship's clean gate.
-Say plainly in the offer that this file is committed and ship will not commit it for them.
-(why: `references/rationale.md` → **Step 7 — why the test command is saved after the push**)
-
-```bash
-repo_root="$(git rev-parse --show-toplevel)"   # re-derive: separate Bash call (see Step 2)
-state_dir="$repo_root/.mentor"; config="$state_dir/config.json"
-mkdir -p -m 700 "$state_dir"
-if [ -f "$config" ]; then
-  tmp="$(mktemp "${state_dir}/.config.XXXXXX")"
-  jq --arg c "<the command that passed>" '.test_command = $c' "$config" > "$tmp" && mv "$tmp" "$config"
-else
-  jq -n --arg c "<the command that passed>" '{test_command: $c}' > "$config"
-fi
-```
-
-Keep the merge in place through a temp file, so every other key survives and a `jq`
-failure leaves the original untouched. On the create branch, run `mentor_ensure_gitignore`
-(or create the config only in a repo that already planned), so `plans/` and `reviews/`
-never become committable.
-(why: `references/rationale.md` → **Step 7 — how the config.json merge works**)
-
-**Marketplace repos: say whether the plugin is released.** When `$repo_root` holds a
-`.claude-plugin/marketplace.json`, shipping the branch and publishing the plugin are two
-different acts and only the first one just happened. Add one report line per plugin whose
-committed work sits ahead of its last manifest bump — that work is on the branch, in no
-release. Naming it here is what keeps "was this published?" from being asked three turns
-later and re-derived by hand from `git`, `plugin.json` and `marketplace.json`.
-
-```bash
-repo_root="$(git rev-parse --show-toplevel)"   # re-derive: separate Bash call (see Step 2)
-if [ -f "$repo_root/.claude-plugin/marketplace.json" ]; then
-  for pj in "$repo_root"/plugins/*/.claude-plugin/plugin.json; do
-    [ -f "$pj" ] || continue
-    name="$(basename "$(dirname "$(dirname "$pj")")")"
-    # The publish flow's bump commit is the last thing to touch this manifest, so it IS the
-    # release marker: anything committed under the plugin after it is shipped-but-unreleased.
-    bump="$(git -C "$repo_root" log -1 --format=%H -- "plugins/$name/.claude-plugin/plugin.json")"
-    [ -n "$bump" ] || continue
-    if [ -n "$(git -C "$repo_root" log --format=%H "$bump..HEAD" -- "plugins/$name/")" ]; then
-      echo "$name is still at $(jq -r .version "$pj") — not released; run /loom:publish-plugin"
-    fi
-  done
-fi
-```
-
-Deliberately **no `$base` and no `A...B` range.** The case this exists for is a ship
-straight to the integration branch (Step 1's `ON-BASE` → 5B), where `base` *is* `branch`,
-so `"$base"...HEAD` is `HEAD...HEAD`: empty, exit 0, nothing printed, in exactly the
-situation the line was added to catch. `origin/${base}...HEAD` is no better — this runs
-*after* the push, which already fast-forwarded the remote-tracking ref. Anchoring on the
-last manifest commit needs no range, and it also surfaces work an *earlier* ship left
-unreleased, which is what the user is really asking about. Every branch here exits 0 (an
-`if`, never a trailing `[ … ] && echo`) for Step 1's reason: that construct exits 1
-whenever the plugin *is* released, turning the healthy path into a failed step.
-
-**Say when the shipped diff touches a deploy artifact.** Ship's job stops at the open
-PR/MR (above) — it never deploys anything — but leaving that unstated is how a user ends
-up improvising a from-scratch deploy investigation after asking "anything else left?".
-One report line, zero config, mirroring the marketplace check's own "detect from git,
-don't ask the user to declare it" shape:
-
-```bash
-repo_root="$(git rev-parse --show-toplevel)"   # re-derive: separate Bash call (see Step 2)
-# The repo's default/integration branch, NOT `@{upstream}` — 5A/5B's `push -u` just set
-# the current branch's own upstream to `origin/$branch`, so by the time this step runs
-# `@{upstream}` always equals `$branch` and the guard below would never fire, on every ship.
-base="$(git -C "$repo_root" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-branch="$(git -C "$repo_root" rev-parse --abbrev-ref HEAD)"
-if [ -n "$base" ] && [ "$base" != "$branch" ]; then
-  deployish="$(git -C "$repo_root" diff --name-only "$base"...HEAD -- \
-    '**/supabase/functions/**' '**/fly.toml' '**/vercel.json' '**/serverless.yml' \
-    '**/.github/workflows/deploy*.yml' '**/k8s/**' '**/kubernetes/**' '**/helm/**' \
-    '**/terraform/**' 2>/dev/null)"
-  if [ -n "$deployish" ]; then
-    n="$(printf '%s\n' "$deployish" | wc -l | tr -d ' ')"
-    # Name a matching project-local verification surface if this repo built one — never
-    # invoke it: nothing has deployed yet at this point in ship, so there is nothing to
-    # verify here. That's `/mentor:merge`'s post-merge run, or a manual check later.
-    verify_surface="$( { ls "$repo_root/.claude/skills" 2>/dev/null | grep -iE 'deploy|verify'
-                          ls "$repo_root/.claude/commands" 2>/dev/null | sed 's/\.md$//' | grep -iE 'deploy|verify'
-                        } | sort -u | paste -sd', ' - )"
-    echo "$n committed file(s) touch a deploy artifact — deploying is separate from shipping: $(printf '%s' "$deployish" | tr '\n' ' ')${verify_surface:+ (once it's live, this repo's own $verify_surface covers verification)}"
-  fi
-fi
-```
-
-The pattern list is intentionally hardcoded, not a `.mentor/config.json` key — an opt-in
-key nobody has populated yet fires for nobody, which is exactly the gap this line exists
-to close. Skipped (not just silent) on the `branch == base` on-base path, same as the
-edge case named above: there is no PR-scoped range to diff there. The verification-surface
-name is offered the same way the marketplace check above names `/loom:publish-plugin` —
-say what exists, never run it — since this step still stops at the open PR/MR either way.
-
-Do **not** watch checks, poll `gh run`, or `sleep` after the push — never chain sleeps or
-re-checks; `/mentor:merge` owns the one bounded watch on the tail.
-
-One case worth naming, because it is the reason this gets overridden: when the plan's own
-`Done when:` requires a green CI run, that obligation is real — but it does not license
-watching here. Report that `Done when:` as **outstanding on the merge tail**, naming the
-run, so it is visibly unfinished rather than quietly assumed; the bounded watch that
-settles it belongs to `/mentor:merge`.
+1. **First — offer to save a hand-supplied passing test command** as `test_command` in
+   `.mentor/config.json` (only after push; state that it is committed and ship will not
+   commit it; merge via temp file and ensure `.mentor/.gitignore` on create).
+2. **Marketplace repos:** report any plugin with commits after its last manifest bump as
+   shipped-but-unreleased (`/loom:publish-plugin`).
+3. **Deploy artifacts:** on feature branches (`$base != $branch`), report any touched
+   deploy artifact path in one line (and name any repo-local deploy/verify skill/command)
+   without deploying or invoking it.
+4. **Never watch CI here:** do not poll `gh run` or `sleep`; if the plan's `Done when:`
+   requires green CI, report it as **outstanding on the merge tail** for `/mentor:merge`.
 
 ## Failure modes
 
-| Situation | What to do |
-|---|---|
-| Detached HEAD | Abort — check out a branch first. |
-| On the default/integration branch (`branch` = `base`) | Step 1 asks first: cut a feature branch and re-invoke (recommended), or push straight to `origin/<branch>` with no PR. Never offer 5A — the PR/MR cannot open and the push lands first. |
-| Dirty tree at Step 2 | Abort — the *user* commits or stashes, then re-invokes; ship never branches, stages or commits to clear it. Untracked-only is NOT dirty; report it and continue. |
-| Tempted to watch CI after the push | Stop and hand to `/mentor:merge`. Never a `seq`/`sleep` poll loop — one bounded call or none. |
-| Simplify edited out-of-scope files | Ask before committing. |
-| Tests fail | Default: stop; branch intact for iteration. |
-| A test command with its own `cd` ran unconfined | cwd persists across Bash calls, so later `git add <path>` fails with `pathspec did not match any files`. Wrap it — `(cd "$repo_root" && <cmd>)` — and re-derive `repo_root` in any block that moved. |
-| Tempted to dispatch an Agent to run `/simplify` | Keep Step 3 in-thread. The delegate commits its own result and returns "done", so the clean check, the out-of-scope question, and the Step 4/5 gates all silently never run. |
-| Push rejected | `! [rejected]` (non-fast-forward) → offer `pull --rebase` + retry, or stop. `! [remote rejected]` (server hook / protected branch) → rebase cannot help; cut a feature branch and redo via 5A, then realign `$base` to `origin/$base`. Never force-push. |
-| `gh pr create` fails: PR already exists for this branch | Do NOT open a duplicate — print the existing PR's URL (`gh pr list --head "$branch"`) and confirm with the user it now contains what they meant to ship (Step 1's ownership answer applies). |
-| MR/PR creation fails (other) | The branch is already pushed and safe — print the compare URL. |
-| Shipped a marketplace repo; user asks "was it published?" | Ship pushes the branch; it never releases the plugin. Step 7's marketplace block names any plugin with commits after its last manifest bump — answer from that line, don't re-derive from `git`/`plugin.json`/`marketplace.json`. |
+See [references/git-recipes-and-failures.md](references/git-recipes-and-failures.md#failure-modes)
+for the complete recovery table (detached HEAD, on-base, dirty tree, out-of-scope
+simplify edits, unconfined `cd` in tests, push rejections, existing PR, marketplace release
+status).

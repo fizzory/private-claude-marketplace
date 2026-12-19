@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "loom",
+  "displayName": "Loom",
+  "version": "4.7.1",
+  "description": "Session-driven workflow harvesting, plugin maintenance, and automation guidance.",
+  "author": {
+    "name": "NTBX"
+  },
+  "keywords": [
+    "sessions",
+    "plugins",
+    "maintenance",
+    "publishing"
+  ],
+  "suggestedPrompts": [
+    "Help me prepare a safe plugin release.",
+    "Validate all marketplace projections.",
+    "Audit this plugin workflow for improvements."
+  ]
+}

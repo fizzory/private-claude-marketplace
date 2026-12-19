@@ -236,109 +236,44 @@ Rubric headline (full detail in the catalog):
 
 ## Step 4 — Propose usages to the user (single mode + per-session `--review` only)
 
-Project-wide **auto** mode never reaches this step — it folds passing usages in automatically per
-[`references/project-wide.md`](references/project-wide.md) Phase B. In `--review` mode this step runs
-once **per session**, over that session's opportunities.
+Project-wide **auto** mode skips this step (folds automatically per
+[`references/project-wide.md`](references/project-wide.md) Phase B). In single mode and
+per-session `--review` mode, the user selects complete **usages/workflows** (never raw
+artifact types). Follow
+[`references/apply-and-edge-cases.md`](references/apply-and-edge-cases.md#step-4-proposals):
 
-The user chooses a **usage/workflow**, never an artifact type. Each choice is one complete usage; the
-artifacts behind it are implementation detail.
-
-1. **Print a usage card per opportunity** in chat (markdown), then **immediately** call
-   `AskUserQuestion` in the same turn — never end the turn on the cards alone. Card format:
-
-   ```
-   ## 1. <usage title>
-   **You do:** /deploy-ticket <app> <env>
-   **Example:** /deploy-ticket galio prod
-   **What happens:**
-   1. <end-to-end workflow steps, user-visible>
-   **You get:** <outcome / manual work removed>
-   **Behind it:** creates `commands/deploy-ticket.md` + `agents/ticket-runner.md` (recurrence x4)
-   ```
-
-   The "Behind it" line is a footnote — paths + recurrence count only; the card sells the usage.
-
-2. `AskUserQuestion` **multi-select**, one option per usage:
-
-   - `label` = short usage handle, 1-3 words / <=16 chars (e.g. `/deploy-ticket`, "env-var
-     sync") — the full invocation belongs in the description and card, not the label.
-   - `description` = `<invocation> — <outcome one-liner, <=~80 chars> (creates 2, updates 1)` —
-     spell out create vs update counts when a bundle mixes modes.
-
-3. **Zero selection** — if the user selects no usages (or interrupts), report "nothing materialized",
-   ledger the session `no-opportunities` (per the Single-mode ledgering rules in Step 2 — otherwise
-   nothing ever records the session and the done-when lies), and stop; in per-session `--review` mode,
-   ledger the same way and **continue the loop** with the next session instead of stopping. Never
-   re-ask, never materialize anything anyway.
-
-4. **Scope confirmation** is ask-each-time per accepted **usage** — batch all scope confirmations
-   into **one** `AskUserQuestion` call (<=4 accepted usages = <=4 questions, header = usage
-   handle). One scope applies to every artifact in the bundle, with this fallback: settings-based
-   artifacts (permission, hook, mcp-server) have **no plugin scope** — if the user picks plugin,
-   those artifacts fall to **project** scope (or **user** when not a git repo, same fallback as
-   the edge cases below), and the diff/confirm in the apply step must say so.
+1. Print one usage card per opportunity in chat, then immediately call `AskUserQuestion`
+   multi-select in the same turn (short handle `label` ≤16 chars; invocation + outcome +
+   create/update counts in `description`).
+2. **Zero selection / interrupt:** report `"nothing materialized"`, ledger
+   `no-opportunities` (own-project transcripts only), and stop (in `--review`, continue to
+   the next session). Never re-ask or materialize anything.
+3. **Scope confirmation:** batch into **one** `AskUserQuestion` call (≤4 questions, one
+   per accepted usage). Settings-based artifacts (`permission`, `hook`, `mcp-server`) have
+   no plugin scope and fall back to **project** (or **user** outside a git repo) — note
+   this in the Step 5 diff/confirm.
 
 ## Step 5 — Resolve create vs update, then apply (with safety)
 
-Both modes apply artifacts with the mechanics below. **Single mode / `--review`:** for each usage the
-user accepted. **Project-wide auto mode:** for each usage passing the auto bar, with scope forced to
-**project** (user when not a git repo; never plugin) and the no-op-skip + insert-only guards — see
-[`references/project-wide.md`](references/project-wide.md) Phase B.
+Apply accepted usages (single / `--review`) or auto-passing usages (project-wide auto:
+scope forced to **project**, or **user** outside a git repo, never plugin; insert-only +
+no-op-skip guards per [`references/project-wide.md`](references/project-wide.md) Phase B).
+Follow [`references/apply-and-edge-cases.md`](references/apply-and-edge-cases.md#step-5-apply)
+for exact scripts and recipes:
 
-For each **usage** being applied, loop over every artifact in its `artifacts[]`:
-
-1. **Resolve the concrete target path** from `artifact_type` + chosen scope (see the catalog's
-   per-type "On-disk location" tables). Run an existence check to confirm create vs update, and scan sibling names so you don't
-   collide or duplicate:
-
-   ```bash
-   test -e "<target_path>" && echo "EXISTS -> update" || echo "MISSING -> create"
-   ls -1 "$(dirname "<target_path>")" 2>/dev/null   # scan siblings for near-duplicate names
-   ```
-
-2. **Apply the per-type strategy** (recipes in the catalog):
-
-   - **merge-json** — hooks, permissions, mcp-server, and other `settings.json` / `.mcp.json`
-     keys. Use the **catalog's per-type recipe** for the jq program — array-valued keys
-     (`permissions.allow`, hook arrays) need **append + `unique`**; a generic `. * $frag` deep-merge
-     REPLACES arrays and silently drops every sibling entry. Wrap whichever recipe applies in this
-     safety envelope — timestamped backup first, validate, restore from the **captured** backup path
-     on invalid output (never a `.bak.*` glob — with multiple backups it expands to multiple `cp`
-     sources and the restore fails):
-
-     ```bash
-     target="<settings.json or .mcp.json>"
-     [ -e "$target" ] || echo '{}' > "$target"              # create case: jq needs valid input
-     bak="$target.bak.$(date +%s)"; cp "$target" "$bak"     # backup FIRST
-     jq <catalog recipe for this artifact type> "$target" > "$target.tmp" \
-       && jq empty "$target.tmp" \
-       && mv "$target.tmp" "$target" \
-       || { echo "INVALID JSON — aborting, restoring backup"; rm -f "$target.tmp"; \
-            cp "$bak" "$target"; }
-     ```
-
-   - **append-section** — CLAUDE.md, rules, memory. **Append** a new, clearly-headed Markdown
-     section; never rewrite existing content. For **memory**, write a new memory file and add one
-     index line to `MEMORY.md` (do not edit existing memory entries).
-
-   - **whole-file** — skills, commands, subagents, output styles. On **create**, write the
-     templated file. On **update**, `Read` the current file -> insert the new step/section ->
-     write it back.
-
-3. **For ANY update** (all families) — **single mode / `--review`:** show a diff/summary of what will
-   change and ask the user to confirm before writing. **Partial rejection inside a bundle:** creates
-   apply directly; each update gets its own diff-confirm. If the user rejects one artifact's update,
-   still apply the rest of the bundle, note the skipped artifact in the report, and — when the
-   rejected artifact is load-bearing for the usage (per its `role_in_workflow`) — warn that the usage
-   is incomplete. **Project-wide auto mode:** no confirmation — an update applies only when it is
-   insert-only and not a no-op (project-wide.md Phase B guards); anything else is deferred to the
-   report as a suggestion.
-
-4. **Never invent secrets or credentials** — MCP/API values are left as `<PLACEHOLDER>` for the
-   user to fill in.
-
-5. **Validate frontmatter** on file-based artifacts: the `name` field must equal the
-   directory/file kebab-case name.
+1. Resolve target path from [`../../references/artifact-catalog.md`](../../references/artifact-catalog.md),
+   check existence (`create` vs `update`), and scan siblings for near-duplicates.
+2. Apply per-type strategy: **`merge-json`** (catalog's append+`unique` jq recipe wrapped
+   in timestamped backup → `jq empty` validation → restore from captured `$bak` on error),
+   **`append-section`** (`CLAUDE.md`, rules, memory + one `MEMORY.md` index line; never
+   rewrite existing content), or **`whole-file`** (skills, commands, subagents, output
+   styles).
+3. **Updates:** in single / `--review`, show a diff/summary and confirm every update
+   (partial rejection still applies the rest of the bundle and warns if the rejected piece
+   is load-bearing); in auto mode, apply only insert-only non-no-op updates and defer
+   rewrites as suggestions.
+4. Leave secrets/credentials as `<PLACEHOLDER>` and validate frontmatter `name` matches
+   the kebab-case dir/file name.
 
 ## Step 6 — Report
 
@@ -374,34 +309,11 @@ for an external transcript, "analyzed but not ledgered".)
 
 ## Edge cases
 
-- **Nothing recurring** — if no pattern repeats >=2x, report "nothing to harvest (needs >=2
-  repeats)" and create nothing (in project-wide mode the session is ledgered `no-opportunities` and
-  the loop continues with the next session).
-- **Rewrite-requiring update (auto mode)** — an update that would delete or rewrite existing lines is
-  never auto-applied; it is deferred to the report as a suggestion (run with `--review` or single mode
-  to apply it with a diff-confirm).
-- **Per-session agent or apply failure (auto mode)** — the session is ledgered `error` (re-eligible
-  next run) and the loop continues; one bad session must not sink the run.
-- **Headless run (`--headless`)** — the active session is skipped entirely (it is the headless runner
-  itself); the cap auto-defaults to Newest 12; no `AskUserQuestion` fires on any path.
-- **Empty project dir / all sessions already harvested** — discovery finds nothing eligible; degrade
-  cleanly to "analyzing the active session only".
-- **Corrupt / unknown-`schemaVersion` ledger** — moved aside to `<ledger>.bak-<ts>` and re-initialized
-  fresh (project-wide.md's init check).
-- **Cap overflow** — remainders are ledgered `skipped-cap` and re-offered next run.
-- **Concurrent harvest** — the `$ledger.lock` dir makes a second same-project run abort (or steal a
-  >30-min-stale lock).
-- **Idle-but-open second session** — a second session left open but idle can be ledgered mid-life; if
-  you later do more work in it, use the grown-session `jq del` escape hatch to re-harvest (accepted
-  v1 limitation, same as `loom:learn`).
-- **External transcript (single mode)** — a transcript outside `$cfg/projects/` is analyzed but never
-  ledgered.
-- **Not a git repo** — discovery uses the plain `pwd` hash; for artifact scope, **project** falls
-  back to **user** scope (there is no repo `.claude/` to write into).
-- **settings / MCP merges** — always **backup + validate + abort-on-invalid**; never partial-write a
-  settings or `.mcp.json` file.
-- **Huge transcripts** — the analysis subagent samples by intent-cluster (>~20k lines) and never
-  pastes raw transcript content back.
+See [`references/apply-and-edge-cases.md`](references/apply-and-edge-cases.md#edge-cases)
+for handling non-recurring sessions, rewrite-requiring auto updates, per-session errors,
+`--headless`, empty/already-harvested dirs, corrupt ledgers, cap overflow, `$ledger.lock`
+contention, idle-but-open sessions, external transcripts, non-git directories, JSON merge
+safety, and huge transcripts (>~20k lines).
 
 ---
 

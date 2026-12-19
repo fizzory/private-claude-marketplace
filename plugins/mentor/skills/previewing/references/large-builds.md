@@ -36,7 +36,7 @@ order, one at a time, and says so.
 - **Cells workers** write the hop files and one style file each, packed below. Each brief carries the token
   `mentor:frontend-mockup`.
 - **One diagrams worker** writes `30-architecture.html`, every `40-seq-<k>.html` and `50-data.html` with
-  `SKILL.md` §2's renderer, profile ("do not re-ask") and delta brief, so diagram-design's text stays out of the
+  [diagrams.md](diagrams.md)'s renderer, profile ("do not re-ask") and delta brief, so diagram-design's text stays out of the
   main thread.
 - Launch every independent worker in the first wave, up to twelve cells workers; leftover slices go in a
   second wave.
@@ -107,7 +107,7 @@ A build that stops before assembly resumes from `_built.md`: when `_ids.md` exis
 and the subject is not a plan or `_plan.md` still matches the plan's stamp, keep the pinned ids and the
 renderer, list every part `_ids.md` calls for (each card's hop files, each flow, the architecture and data
 parts), keep those `_built.md` lists with a matching hash, and write all the others in the next wave. If the
-plan changed, first run `SKILL.md` §7 steps 1–2 against `_plan.md`, copy the plan to `_plan.md` once the ids are
+plan changed, first run [revisions.md](revisions.md) → "Regenerate only what changed" steps 1–2 against `_plan.md`, copy the plan to `_plan.md` once the ids are
 pinned again, and delete the retired parts. Comparing `_built.md` with the disk alone misses a part that was
 never written, and regenerating finished ones repeats the costliest part of a build.
 

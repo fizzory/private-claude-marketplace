@@ -51,12 +51,21 @@ class MarketplaceCliTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         return temporary
 
-    def test_repository_projections_are_current_and_codex_hooks_are_disabled(self) -> None:
+    def test_repository_projections_are_current_and_host_manifests_match(self) -> None:
         self.run_cli(REPO_ROOT, "validate")
         self.run_cli(REPO_ROOT, "validate", "mentor")
         support_matrix = (REPO_ROOT / "marketplace" / "support-matrix.md").read_text()
-        self.assertIn("| mentor | dual-enhanced | planning | Supported | Supported |", support_matrix)
+        self.assertIn(
+            "| mentor | multi-enhanced | planning | Supported | Supported | Supported |",
+            support_matrix,
+        )
         self.assertIn("## Active portability waivers", support_matrix)
+
+        agy_plugins = json.loads((REPO_ROOT / ".agents" / "plugins.json").read_text())
+        self.assertEqual(
+            agy_plugins,
+            {"entries": [{"path": "plugins", "include_only": ["mentor", "loom", "tmux-design"]}]},
+        )
 
         for name in ("mentor", "loom", "tmux-design"):
             root_manifest = json.loads((REPO_ROOT / "plugins" / name / "plugin.json").read_text())
@@ -65,6 +74,15 @@ class MarketplaceCliTests(unittest.TestCase):
             self.assertNotIn("hooks", manifest)
             self.assertEqual(manifest["skills"], "./skills/")
             self.assertIn("interface", manifest)
+
+            agy_manifest = json.loads(
+                (REPO_ROOT / "plugins" / name / ".antigravity-plugin" / "plugin.json").read_text()
+            )
+            self.assertEqual(agy_manifest["$schema"], "https://antigravity.google/schemas/v1/plugin.json")
+            self.assertEqual(agy_manifest["name"], name)
+            self.assertEqual(agy_manifest["version"], root_manifest["version"])
+            self.assertIn("displayName", agy_manifest)
+            self.assertIn("suggestedPrompts", agy_manifest)
 
             capabilities = json.loads((REPO_ROOT / "plugins" / name / "capabilities.json").read_text())
             actual_skills = {
@@ -77,11 +95,12 @@ class MarketplaceCliTests(unittest.TestCase):
                 for skill in workflow["skills"]
             }
             self.assertEqual(actual_skills, mapped_skills)
-            if capabilities["tier"].startswith("dual-"):
+            if capabilities["tier"] in {"multi-core", "multi-enhanced", "dual-core", "dual-enhanced"}:
                 self.assertIsNone(capabilities["waiver"])
                 for workflow in capabilities["workflows"]:
                     self.assertEqual(workflow["claude"]["status"], "supported")
                     self.assertEqual(workflow["codex"]["status"], "supported")
+                    self.assertEqual(workflow["antigravity"]["status"], "supported")
             else:
                 self.assertGreaterEqual(
                     date.fromisoformat(capabilities["waiver"]["reviewBy"]), date.today()
@@ -97,15 +116,26 @@ class MarketplaceCliTests(unittest.TestCase):
 
         canonical = json.loads((root / "plugins" / "sample" / "plugin.json").read_text())
         self.assertEqual(canonical["extensions"]["com.openai"]["hooks"], [])
+        self.assertEqual(canonical["extensions"]["com.google.antigravity"]["hooks"], [])
         capabilities = json.loads((root / "plugins" / "sample" / "capabilities.json").read_text())
-        self.assertEqual(capabilities["tier"], "dual-core")
+        self.assertEqual(capabilities["tier"], "multi-core")
         self.assertEqual(capabilities["hosts"]["claude"]["status"], "supported")
         self.assertEqual(capabilities["hosts"]["codex"]["status"], "supported")
+        self.assertEqual(capabilities["hosts"]["antigravity"]["status"], "supported")
+
+        agy_plugins = json.loads((root / ".agents" / "plugins.json").read_text())
+        self.assertEqual(agy_plugins, {"entries": [{"path": "plugins", "include_only": ["sample"]}]})
 
         generated = root / "plugins" / "sample" / ".codex-plugin" / "plugin.json"
         generated.write_text("{}\n", encoding="utf-8")
         result = self.run_cli(root, "validate", "sample", expected=1)
         self.assertIn("generated projection drift", result.stderr)
+
+        self.run_cli(root, "sync", "sample")
+        agy_generated = root / "plugins" / "sample" / ".antigravity-plugin" / "plugin.json"
+        agy_generated.write_text("{}\n", encoding="utf-8")
+        result = self.run_cli(root, "validate", "sample", expected=1)
+        self.assertIn(".antigravity-plugin/plugin.json", result.stderr)
 
         self.run_cli(root, "sync", "sample")
         matrix = root / "marketplace" / "support-matrix.md"
@@ -118,18 +148,31 @@ class MarketplaceCliTests(unittest.TestCase):
         self.assertIn("no commit, tag, or push was performed", published.stdout)
         manifest = json.loads((root / "plugins" / "sample" / "plugin.json").read_text())
         self.assertEqual(manifest["version"], "0.2.0")
+        agy_manifest = json.loads(
+            (root / "plugins" / "sample" / ".antigravity-plugin" / "plugin.json").read_text()
+        )
+        self.assertEqual(agy_manifest["version"], "0.2.0")
 
-    def test_dual_host_tier_rejects_missing_codex_workflow_support(self) -> None:
+    def test_multi_host_tier_rejects_missing_host_workflow_support(self) -> None:
+        for host in ("codex", "antigravity"):
+            temporary = self.make_fixture()
+            root = Path(temporary.name)
+            self.run_cli(root, "new", "sample")
+            path = root / "plugins" / "sample" / "capabilities.json"
+            capabilities = json.loads(path.read_text())
+            capabilities["workflows"][0][host] = {"status": "unsupported", "test": None}
+            capabilities["hosts"][host]["status"] = "unsupported"
+            path.write_text(json.dumps(capabilities), encoding="utf-8")
+            result = self.run_cli(root, "validate", "sample", expected=1)
+            self.assertIn("multi-host tiers require all hosts supported", result.stderr)
+
+    def test_undeclared_antigravity_hooks_json_is_rejected(self) -> None:
         temporary = self.make_fixture()
         root = Path(temporary.name)
         self.run_cli(root, "new", "sample")
-        path = root / "plugins" / "sample" / "capabilities.json"
-        capabilities = json.loads(path.read_text())
-        capabilities["workflows"][0]["codex"] = {"status": "unsupported", "test": None}
-        capabilities["hosts"]["codex"]["status"] = "unsupported"
-        path.write_text(json.dumps(capabilities), encoding="utf-8")
+        (root / "plugins" / "sample" / "hooks.json").write_text("{}\n", encoding="utf-8")
         result = self.run_cli(root, "validate", "sample", expected=1)
-        self.assertIn("dual tiers require both hosts supported", result.stderr)
+        self.assertIn("capabilities.json disables Antigravity hooks", result.stderr)
 
     def test_non_portable_skill_frontmatter_is_rejected_without_external_tools(self) -> None:
         temporary = self.make_fixture()

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agent-plugins.org/schemas/private-marketplace/catalog.schema.json",
-  "title": "Dual-host marketplace catalog",
+  "title": "Multi-host marketplace catalog",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "schemaVersion", "name", "displayName", "owner", "plugins"],

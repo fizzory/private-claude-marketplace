@@ -2,8 +2,8 @@
 name: publish-plugin
 description: >
   Prepare, validate, and release one marketplace plugin through the canonical
-  Claude Code and Codex metadata workflow. Invoke when the user asks to publish,
-  release, or semver-bump a plugin in this repository.
+  Claude Code, Codex, and Antigravity metadata workflow. Invoke when the user
+  asks to publish, release, or semver-bump a plugin in this repository.
 metadata:
   version: "1.4.0"
 ---
@@ -11,9 +11,9 @@ metadata:
 # Publish Plugin
 
 Release one plugin through the canonical marketplace inputs, then commit and
-push only the reviewed result. Never edit a generated Claude Code or Codex
-manifest/catalog by hand, because `scripts/marketplace sync` is their sole
-writer. For the rule's rationale, read
+push only the reviewed result. Never edit a generated Claude Code, Codex, or
+Antigravity manifest/catalog by hand, because `scripts/marketplace sync` is
+their sole writer. For the rule's rationale, read
 [Canonical marketplace projection ownership](references/rationale.md#canonical-marketplace-projection-ownership).
 
 ## 1. Prepare the intended release
@@ -28,7 +28,8 @@ git log --oneline -5
 - Work only in its canonical inputs: `plugins/<name>/plugin.json`,
   `plugins/<name>/capabilities.json`, portable skills, and
   `marketplace/catalog.json` when its catalog policy must change. Do not modify
-  `.claude-plugin/`, `.agents/plugins/`, or `plugins/<name>/.codex-plugin/`
+  `.claude-plugin/`, `.agents/plugins/`, `.agents/plugins.json`,
+  `plugins/<name>/.codex-plugin/`, or `plugins/<name>/.antigravity-plugin/`
   directly.
 - If available, run the repository's instruction-hygiene workflow before the
   validation steps. It must finish before the release gate so its edits are
@@ -58,8 +59,9 @@ scripts/verify-plugin-edits <plugin>
 ```
 
 Fix every failure before proceeding. `verify-plugin-edits` runs deterministic
-plugin tests and skill validation where available; missing Claude Code or Codex
-CLIs are explicit warnings, not permission to ignore canonical failures.
+plugin tests and skill/host validation where available; missing Claude Code,
+Codex, or Antigravity CLIs are explicit warnings, not permission to ignore
+canonical failures.
 
 ## 4. Prepare the versioned release
 
@@ -80,6 +82,7 @@ projection after this command.
 scripts/marketplace validate <plugin>
 scripts/verify-plugin-edits <plugin>
 git diff --check
+git status --short
 git diff --name-only
 ```
 

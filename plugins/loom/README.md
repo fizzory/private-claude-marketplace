@@ -11,13 +11,13 @@ New here? **`/loom:onboard`** walks through everything below step by step.
 
 ## Host support
 
-- `publish-plugin` is supported from both Claude Code and Codex. It maintains
-  the portable root manifest, capability contract, and generated catalogs for
-  both hosts through `scripts/marketplace`.
+- `publish-plugin` is supported from Claude Code, Codex, and Antigravity. It
+  maintains the portable root manifest, capability contract, and generated
+  catalogs/manifests for all three hosts through `scripts/marketplace`.
 - Session harvesting, transcript learning, and the bundled daily runner remain
-  Claude Code-specialized because they depend on Claude transcript, hook, and
-  CLI contracts. Codex maintainers can still publish those plugin changes by
-  supplying the source session or findings explicitly.
+  Claude Code-specialized because they depend on Claude transcript, `SessionEnd`
+  hook, and CLI contracts. Codex and Antigravity maintainers can still publish
+  those plugin changes by supplying the source session or findings explicitly.
 - `capabilities.json` is the enforceable contract. The generated
   [`marketplace/support-matrix.md`](../../marketplace/support-matrix.md) lists
   every workflow and the time-bounded Loom portability waiver.
@@ -25,9 +25,9 @@ New here? **`/loom:onboard`** walks through everything below step by step.
 ## Scope
 
 The plugin-lifecycle skills (`audit-plugin`, `learn`, `publish-plugin`) operate **on this marketplace
-repo** — they write canonical inputs under `plugins/<name>/`, regenerate both host catalogs with
-`scripts/marketplace`, and commit/push only when requested; run them with **cwd = this repo**. Never
-edit `.claude-plugin/`, `.codex-plugin/`, or `.agents/plugins/` projections by hand. `learn`
+repo** — they write canonical inputs under `plugins/<name>/`, regenerate all host catalogs and
+manifests with `scripts/marketplace`, and commit/push only when requested; run them with **cwd = this repo**. Never
+edit `.claude-plugin/`, `.codex-plugin/`, `.antigravity-plugin/`, `.agents/plugins/`, or `.agents/plugins.json` projections by hand. `learn`
 **discovers** sessions machine-wide (across every
 project folder, from the active config dir) but its implement + publish tail is repo-scoped like the
 others. `harvest-automations` and `track` are the exceptions: both work in **any** repo (or none) —
@@ -165,3 +165,7 @@ edits are **not** live. Validate canonical inputs first with `scripts/marketplac
   `codex plugin marketplace add <absolute-repo-path>`, then install with
   `codex plugin add loom@private-marketplace`. Use a temporary `CODEX_HOME` when
   testing so an existing personal cache cannot hide packaging mistakes.
+- Antigravity: validate with `agy plugin validate plugins/loom`, and install
+  cleanly in a temporary `HOME` with `HOME="$(mktemp -d)" agy plugin install
+  <absolute-repo-path>/plugins/loom`. To share live across workspaces, inherit
+  `.agents/plugins.json` from `~/.gemini/config/plugins.json`.

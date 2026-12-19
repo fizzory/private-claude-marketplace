@@ -115,5 +115,39 @@ else
 fi
 
 echo
+echo "== D. Antigravity root hooks.json translates only the five rostered lifecycle events =="
+
+AGY_HOOKS_JSON="$PLUGIN_DIR/hooks.json"
+AGY_ADAPTER="$PLUGIN_DIR/adapters/antigravity/hook-adapter.sh"
+PINNED_AGY="$(printf '%s\n' \
+  "PostToolUse:bash ./adapters/antigravity/hook-adapter.sh PostToolUse" \
+  "PreInvocation:bash ./adapters/antigravity/hook-adapter.sh PreInvocation" \
+  "PreToolUse:bash ./adapters/antigravity/hook-adapter.sh PreToolUse" \
+  "SessionStart:bash ./adapters/antigravity/hook-adapter.sh SessionStart" \
+  "Stop:bash ./adapters/antigravity/hook-adapter.sh Stop" \
+  | sort)"
+
+if [ -f "$AGY_HOOKS_JSON" ] && [ -x "$AGY_ADAPTER" ]; then
+  ACTUAL_AGY="$(jq -r '
+    to_entries[] | .value | to_entries[] as $ev
+    | select($ev.key != "enabled")
+    | if ($ev.key == "PreToolUse" or $ev.key == "PostToolUse") then
+        $ev.value[] | .hooks[] | "\($ev.key):\(.command)"
+      else
+        $ev.value[] | "\($ev.key):\(.command)"
+      end
+  ' "$AGY_HOOKS_JSON" 2>/dev/null | sort)"
+  if [ "$ACTUAL_AGY" = "$PINNED_AGY" ]; then
+    ok "Antigravity hooks.json maps exactly the five rostered events through hook-adapter.sh"
+  else
+    bad "Antigravity hooks.json drifted from the five pinned adapter registrations"
+    diff <(printf '%s\n' "$PINNED_AGY") <(printf '%s\n' "$ACTUAL_AGY") \
+      | sed -n 's/^< /       - /p; s/^> /       + /p'
+  fi
+else
+  bad "Antigravity hooks.json or executable adapters/antigravity/hook-adapter.sh is missing"
+fi
+
+echo
 echo "RESULT: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = "0" ]

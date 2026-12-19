@@ -14,7 +14,7 @@ Two skills split the job cleanly:
 
 ## Entry points
 
-Claude Code exposes these command facades. In Codex, select the `console` or `decorate` skill (or
+Claude Code exposes these command facades. In Codex and Antigravity, select the `console` or `decorate` skill (or
 ask for the same outcome in plain language); do not assume Claude slash commands exist there.
 
 | Claude Code command | Args | Does |
@@ -65,7 +65,7 @@ ask for the same outcome in plain language); do not assume Claude slash commands
 
 No hooks.
 
-## Bundled files on either host
+## Bundled files on every host
 
 The skills use `<tmux-design-root>` for the absolute plugin directory. Resolve it per shell call:
 use `PLUGIN_ROOT` when provided, then `CLAUDE_PLUGIN_ROOT` for Claude Code compatibility; otherwise

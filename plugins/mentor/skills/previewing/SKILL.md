@@ -116,7 +116,7 @@ source pack or the plan. **Research is read-only**: files and git, never a comma
 container or database (contract §1). What the code cannot settle becomes an open question.
 
 **Catch-up first.** When `review.html` exists for a plan subject, compare its stamp with the plan (§7) and
-treat a mismatch as a revision. When `_ids.md` exists but `review.html` does not, a build stopped: keep the pinned ids, and if `_plan.md` no longer matches the plan, run §7 steps 1–2 first. A small build rewrites every part whose last `_built.md` line is missing or whose hash differs, then assembles; a large build resumes per `references/large-builds.md` → "Resume".
+treat a mismatch as a revision. When `_ids.md` exists but `review.html` does not, a build stopped: keep the pinned ids, and if `_plan.md` no longer matches the plan, run [references/revisions.md](references/revisions.md) → "Regenerate only what changed" steps 1–2 first. A small build rewrites every part whose last `_built.md` line is missing or whose hash differs, then assembles; a large build resumes per `references/large-builds.md` → "Resume".
 
 **Section plan.** A layer appears only when the subject changes it, and the strip and footer name the ones
 left out, so silence never reads as "forgotten". For a non-plan subject read "changes" as "explains what the
@@ -156,74 +156,21 @@ count, not frame count, dominates build time. Otherwise follow `references/large
 
 **What the small path reads** (and nothing else): this file; `references/page-contract.md`;
 `references/surface-mockup-contract.md` → §3–§8; `references/surface-catalog.md` → the §1 headings of the
-primitives the page draws, and §3. diagram-design's own skill text is read only to draw diagrams (§2). That is 68,396 B of
-previewing text plus about 1.1–2.0 KB per primitive drawn.
+primitives the page draws, and §3; `references/diagrams.md` only when Sequence or Data is included (§2);
+and `references/revisions.md` only on a revision (§7). `diagram-design`'s own skill text is read only to
+draw diagrams (§2).
 
 ## §2 — Diagrams
 
-Only when the section plan includes Sequence or Data.
+Only when the section plan includes Sequence or Data. Read [references/diagrams.md](references/diagrams.md)
+before drawing any diagram part.
 
-**The renderer and profile are saved once per repo** in `.mentor/config.json` (`diagram_renderer`,
-`diagram_profile`), so no build asks twice:
-
-```bash
-cfg="$state_dir/config.json"
-renderer="$(jq -r '.diagram_renderer // empty' "$cfg" 2>/dev/null)"; profile="$(jq -r '.diagram_profile // empty' "$cfg" 2>/dev/null)"
-save_cfg() {   # $1 = key, $2 = value; keeps every other key and the file's mode
-  [ -f "$cfg" ] || printf '{}\n' > "$cfg"
-  tmp="$(mktemp)" && jq --arg k "$1" --arg v "$2" '.[$k] = $v' "$cfg" > "$tmp" && cat "$tmp" > "$cfg"
-  rm -f "$tmp"
-}
-```
-
-- **Both set:** use the saved profile and ask nothing; whoever draws the diagrams (the writer on the small path, the diagrams worker on the large one) loads `diagram-design` when `renderer` is `diagram-design`. A saved profile that plainly belongs to another project (its name or brand) counts as unset.
-- **Unset:** load the `diagram-design` skill. If it loads, ask its profile question once, if it has one, then
-  `save_cfg diagram_renderer diagram-design` and `save_cfg diagram_profile <name>`. If it does not load,
-  `save_cfg diagram_renderer fallback` and, for a plan subject, append a decision-log row (`decided`,
-  `review?: optional`) saying the page used hand-drawn diagrams because diagram-design was not installed,
-  naming its source, `https://github.com/cathrynlavery/diagram-design` (on Claude Code: `/plugin marketplace
-  add cathrynlavery/diagram-design`, then `/plugin install diagram-design@diagram-design`), then `record-write`
-  as §6 does. Installing a plugin is the user's call.
-- **`diagram-design` saved but it cannot load this session:** use the fallback and say so in the report.
-
-**Fallback.** Hand-drawn inline SVG that follows diagram-design's rules: its tokens, per-diagram id prefixes,
-no overlapping boxes, text inside its box, everything inside the viewBox. A diagram that fails that check after
-one fix is drawn in Mermaid (`page-contract.md` §3) and captioned "drawn with Mermaid". diagram-design and the
-fallback never share a page.
-
-**Mentor's delta brief.** diagram-design has no added, removed or changed state for a sequence or an ER, so
-every diagram on a plan page follows this convention on top of its type's rules:
-
-| State | Glyph | Diagram |
-|---|---|---|
-| added | `+` | stroke 2, `ink`; a filled `ink` chip with a `paper` glyph |
-| removed | `−` | stroke 0.8, `muted`, label struck through; a dashed hollow chip; a removed item keeps its slot as a ghost |
-| changed | `Δ` | label `old → new`, the old part struck in `muted`; a hollow `ink` chip |
-| unchanged | — | as the type draws it; a run of 2 or more becomes one `⋮ n UNCHANGED` row |
-
-- **Groups.** Each delta element (message, lifeline, entity, field, relation) is one
-  `<g data-d="add|del|chg">` holding its line, chip and label, so `check-page.sh` counts changes the same way
-  on all three layers. A container (lifeline, entity, file) is marked only when it is itself added or removed
-  (one group, children unmarked), or when its own name, type or cardinality changes (`Δ`, `old → new`). A
-  change inside it is marked on the child alone, so a header never stands for its rows and nothing counts
-  twice; `check-page.sh` fails a `Δ` group with no `→`.
-- **Glyph and shape carry the state**; colour never does it alone. The accent stays on the 1–2 headline
-  elements (diagram-design's focal rule) and never marks a delta state.
-- **Legend.** Each delta diagram keeps its own bottom legend strip listing the states it uses, as
-  diagram-design requires; the chips there are plain shapes, not `data-d` groups. An ER with no `Δ` group drops the `Δ` swatch.
-- **Sequence:** every sequence diagram lives in the Sequence section, one merged diagram per changed flow on the After's lifelines and order; keep one unchanged
-  message on each side of a change and elide the rest, which keeps it inside the type's 12-message budget. Draw
-  a Before/After pair only when lifeline order itself changes. A flow that is one participant's decision path
-  with many exits is drawn as a flowchart.
-- **Data:** one merged ER (db-schema when types and constraints are the point); an unchanged entity shows its
-  key row and `⋮ n unchanged`. Contracts with no entity (files, checks, attributes, scripts) go in a glyph
-  table (`table.pv-gt`), `glyph | name | was | now`, code literals only, each glyph cell carrying its `data-d`.
-- **Architecture** is drawn only when boxes or edges move, with diagram-design's Architecture-delta type and
-  the same groups; otherwise the footer reads "no topology change".
-
-**Composition.** Each diagram is inlined as `<svg class="dd">` inside its part's `<figure class="pv-dd">`
-(`page-contract.md` §1), with ids prefixed `arch-`, `seq-<k>-` or `er-` and the profile's CSS in the part's own
-`<style>`. Run diagram-design's own checks on a standalone copy when they are installed.
+- Save `diagram_renderer` (`diagram-design` or `fallback`) and `diagram_profile` once per repo in
+  `.mentor/config.json`; never mix `diagram-design` and fallback on one page.
+- Follow Mentor's `<g data-d="add|del|chg">` delta brief (every `Δ` group carries `old → new`; glyph and
+  shape carry the state, never colour alone; each diagram keeps its own legend strip) and inline as
+  `<svg class="dd">` inside `<figure class="pv-dd">` with per-diagram id prefixes (`arch-`, `seq-<k>-`,
+  `er-`).
 
 ## §3 — Draw
 
@@ -313,41 +260,11 @@ the page. Every hop is on screen at once, so the comment itself says which hop i
 ## §7 — Re-preview on revision, and keeping the plan and page in sync
 
 A page that lags its plan has reviewers commenting on behaviour that is no longer planned, so a plan and its
-page change **together**.
-
-**When this runs** (plan subjects that have a `review.html`):
-
-- any turn that changed `plan.md` content, whoever changed it: this skill's §6 loop, `planning`, or a plain
-  edit in chat (on Claude, mentor's plan-open hook reminds you after a Write or Edit of the plan);
-- the catch-up check at the start of every `previewing` run.
-
-Step progress marks (`✅` ticks) and `.state.json` are not plan changes. Run it **once per turn, after the
-last plan edit**, not after each edit.
-
-**The stamp:**
-
-```bash
-plan="$state_dir/plans/<slug>/plan.md"
-plan_sha="$(sed 's/ *✅//g' "$plan" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)"
-page_sha="$(sed -n 's/.*name="mentor-plan-sha256" content="\([0-9a-f]*\)".*/\1/p' "$review_dir/review.html" | head -1)"
-[ "$plan_sha" = "$page_sha" ] && echo "page current" || echo "page stale"
-```
-
-The stamp drops `✅` marks, so ticking a step never makes a page stale.
-`assemble.sh` writes it into `<meta name="mentor-plan-sha256">` and the title line from `_plan.md`.
-
-**Regenerate only what changed:**
-
-1. `diff <(sed 's/ *✅//g' "$review_dir/_plan.md") <(sed 's/ *✅//g' "$plan")` shows the changed plan text;
-   with no `_plan.md`, treat every section as changed.
-2. Map changed plan sections to parts through `_ids.md`: each card's `plan:` list, the `## Sections` lines and
-   each flow's line under `## Flows` (`grep -n` the changed section names, then `md-slice.sh section` the cards
-   it hits). Re-run the §1 inventory for affected scenarios: append new cards, hops, variants, flows and
-   questions, move vanished ones to `retired:`, and keep every existing id.
-3. Rewrite those hop files and diagram parts (§3) and delete the parts of anything retired. A changed decision
-   log or question list needs no part: `assemble.sh` rebuilds To review.
-4. When a revision replaces a term, grep the rewritten parts for the old term and account for each hit.
-5. Copy the plan to `_plan.md`, assemble and check (§4).
+page change **together**. Run §7 **once per turn, after the last plan edit**, whenever `plan.md` content
+changes (or when §1's catch-up detects a stamp mismatch); step progress marks (`✅` ticks) and `.state.json`
+do not stale the page. Read [references/revisions.md](references/revisions.md) for the `mentor-plan-sha256`
+stamp command and the 5-step selective regeneration procedure (append new ids, retire vanished ones, keep
+existing ids, grep replaced terms, copy `_plan.md`, assemble and check).
 
 ## Done when
 

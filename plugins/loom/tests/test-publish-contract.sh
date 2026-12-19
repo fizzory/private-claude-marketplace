@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify that Loom's maintainer workflow owns canonical inputs and both projections.
+# Verify that Loom's maintainer workflow owns canonical inputs and all host projections.
 set -euo pipefail
 
 plugin_root="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -15,21 +15,22 @@ from pathlib import Path
 root = Path(sys.argv[1])
 manifest = json.loads((root / "plugin.json").read_text())
 assert manifest["extensions"]["com.openai"]["hooks"] == []
+assert manifest["extensions"]["com.google.antigravity"]["hooks"] == []
 
 capabilities = json.loads((root / "capabilities.json").read_text())
 publish = next(item for item in capabilities["workflows"] if item["name"] == "publish-plugin")
 assert publish["claude"]["status"] == "supported"
 assert publish["codex"]["status"] == "supported"
+assert publish["antigravity"]["status"] == "supported"
 
 skill = (root / "skills" / "publish-plugin" / "SKILL.md").read_text()
 for required in (
     "scripts/marketplace sync",
     "scripts/marketplace validate",
     "scripts/verify-plugin-edits",
-    "Never edit a generated Claude Code or Codex",
-    "manifest/catalog by hand",
+    "Never edit a generated Claude Code, Codex, or\nAntigravity manifest/catalog by hand",
 ):
     assert required in skill, required
 PY
 
-printf 'PASS loom dual-host publish contract\n'
+printf 'PASS loom multi-host publish contract\n'

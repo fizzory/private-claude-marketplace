@@ -145,8 +145,8 @@ about whether a rule is worth keeping:
 - Anything a **test, eval, or hook references** — the text is load-bearing by construction.
 - Anything carrying an **incident story**: "this happened in practice", a version, a commit SHA,
   a measured cost. Those sentences were bought with a failure.
-- Trimming a manifest or frontmatter **`description`** — `publish-plugin` owns those and their
-  length rules.
+- Trimming a manifest or frontmatter **`description`** — `skill-creator` and
+  `scripts/marketplace` own those and their validation rules.
 - Any edit inside an `AGENTS.md` `## <Plugin> core concept` section, even one a SAFE class
   would cover — a pinned concept changes only deliberately (`AGENTS.md` → "Plugin core
   concepts"), and a headless run never amends one.
@@ -187,8 +187,8 @@ one not attempted — the report then certifies hygiene the corpus doesn't have.
 - Every question stands on its own: quote the text and name the file inline. The user must never
   have to leave the question to find out what they are approving.
 - **Zero selection is a valid outcome** — apply nothing, report the findings, continue to ship.
-- **Unattended callers never prompt.** When the driving flow says it is headless (`learn --headless`,
-  the daily runner), apply the SAFE fixes and report every CONFIRM finding **unapplied** — in the
+- **Unattended callers never prompt.** When the driving flow is headless automation,
+  apply the SAFE fixes and report every CONFIRM finding **unapplied** — in the
   release's commit body when a publish flow is driving. Blocking a run nobody is watching loses the
   release, and applying a rule deletion nobody approved is worse than leaving the debt one more day.
 

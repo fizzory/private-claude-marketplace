@@ -246,7 +246,7 @@ So, when adding or amending a rule in a `SKILL.md`:
 - **`references/rationale.md` is editing-only**, read when editing or questioning a rule.
   Runtime references such as planning's `references/principles.md` and `references/verifier-contract.md` load at the decision points the skill names.
 
-This applies to automated contributors too: a `/loom:learn` cycle that harvests a new
+This applies to automated contributors too: an automated pass that harvests a new
 rule from a session should append the narrative to `references/rationale.md`, not to
 `SKILL.md`. Without that split, every skill converges back on being unreadable.
 

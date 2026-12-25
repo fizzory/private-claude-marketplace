@@ -151,24 +151,34 @@ Then decide:
 ## Step 3.5 — Independent grade of the PR
 
 Before any merge is offered, dispatch one fresh verifier per
-`planning/references/verifier-contract.md` (the **Merge** row): the PR diff
-(`gh pr diff <number>`), the plan path when a plan matches the branch (Step 5's slug
-match), and its `## Goal check`. Resolve its settings through planning → "Role resolution" and wait for
-the verdict; inside a plan run, save the returned block verbatim to `verdicts/pr.md`
-with the contract's grading and family headers. This keeps the merge grade available
-to a resumed run. Standalone merging keeps its existing reporting without creating
-a plan verdict file. Apply the contract's **Evidence reuse** rule only after recording
-and comparing the PR base commit, diff and grading criteria with the source verdict;
-all three must match. This keeps reused evidence tied to the PR being merged.
-The builder never grades its own PR. Its verdict rides into Step 4's question:
+`planning/references/verifier-contract.md` (the **Merge** row): the PR diff (`gh pr diff
+<number>`), the plan path when a plan matches the branch (Step 5's slug match; inside a plan
+run, always the run's own plan), and its `## Goal check`. When a plan matches and the diff
+changes code, add the **Review checklist** from
+`planning/references/playbooks/software-change.md` §4 and the contract's **Review-checklist
+findings** rule, both word for word, and name the PR's head commit: the verifier reads
+callers there, since another tree may be checked out. Resolve its settings through planning
+→ "Role resolution" and wait for the verdict; inside a plan run, save the returned block
+verbatim to `verdicts/pr.md` with the contract's grading and family headers. This keeps the
+merge grade available to a resumed run. Standalone merging keeps its existing reporting
+without creating a plan verdict file. Apply the contract's **Evidence reuse** rule only
+after recording and comparing the PR base commit, diff and grading criteria with the source
+verdict; all three must match. This keeps reused evidence tied to the PR being merged. The
+builder never grades its own PR. Its verdict rides into Step 4's question:
 
 - **PASS** → offer the merge, quoting the verdict's one-line summary.
 - **FAIL** → do not offer *Merge now*; report the `[GOAL]` gaps and leave the PR open.
   Inside a plan run this re-enters the run's re-plan path.
 - **HANDBACK** → repair the brief once and re-dispatch.
 
-No subagents on this host → run the checks yourself and say `self-graded` in the
-question. With no plan matched, grade the diff against the PR description.
+**A disputed finding.** Inside a plan run, the run never drops a `[GOAL]` finding itself,
+because the builder would be grading its own work. With a concrete counter-case, before
+re-planning, log a `review?: needed` row and dispatch one fresh PR grade whose brief carries
+both the finding and the counter-case; its verdict decides. One dispute per PR, and none on
+a host without subagents.
+
+No subagents on this host → run the checks yourself and say `self-graded` in the question.
+With no plan matched, grade the diff against the PR description, without the checklist.
 
 ## Step 4 — Merge, gated
 

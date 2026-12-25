@@ -54,8 +54,9 @@ the one-line verdict only. Keep three parts, organised by the plan's use case sc
    **Hand-over**, **After**, and **Rollback** (a playbook may rename them). Otherwise one
    line: `Runbook: n/a, hand-over is self-contained`.
 3. **Leftovers** in plain words — follow-ups, gaps, known-broken items. Fix a mid-run
-   discovery only when the Goal check or the current step's `Done when:` cannot pass
-   without it; list everything else here so related work does not expand the run. Do not
+   discovery only when the Goal check, the current step's `Done when:` or the delivery grade
+   (a `[GOAL]` gap) cannot pass without it; list everything else here so related work does
+   not expand the run. Do not
    park or capture leftovers yourself; what happens to them is the user's call.
 
 Under it, render the decision log **grouped by use case**, `review?: needed` rows first

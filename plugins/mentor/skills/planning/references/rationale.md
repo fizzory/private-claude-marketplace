@@ -257,6 +257,93 @@ Five limits keep the rule inside a step's approved scope and in view:
   The contract lists what a brief carries, and a grader handed the builder's verdict
   tends to confirm it.
 
+## Software-change build rules and review checklist — why they are ponytail's words
+
+Before v9.4.0 mentor cut excess code mainly at the end of a run, in the `/simplify` pass.
+The principles catalog had one general paragraph on small changes, and no builder's brief
+carried it. The PR grade had a matching gap: a
+real bug the diff caused was only logged when the plan's Goal check did not name it. The
+owner asked for ponytail's principle and capabilities inside mentor, at the original's
+quality (2026-12-25).
+
+**Source.** https://github.com/DietrichGebert/ponytail, v5.4.0, commit `c018488`, MIT
+licence (full notice below).
+
+| Block in `playbooks/software-change.md` | Source | Difference |
+|---|---|---|
+| Build rules, §6 | `skills/ponytail/SKILL.md`, lines 19 to 44 | none |
+| Review checklist, §4 | `skills/ponytail-review/SKILL.md`, lines 16 to 69 (its §1 to §3) | its first bullet is left out |
+
+**Why word for word.** The original's published results belong to its exact wording: 53%
+less code than no skill over 39 tasks, with a test left where the logic needs one 98% of the
+time against 68%. A summary would need a benchmark of its own. The contract test pins the
+hash of each block, so changing a word is a decision: update the pin and this section
+together.
+
+**What was left out, and why.**
+
+- *Ponytail's intro and session switch.* A mentor step turns the rules on, not the user.
+  Two of its sentences live beside the block instead: "the least new code" opens the rule,
+  and "what you skipped or did not check" became the hand-back line.
+- *Its lite and ultra levels.* Lite asks during the run and ultra questions the request
+  after approval. Both break core concept rule 2.
+- *The review's first bullet*, which picks what to review. The verifier's brief already
+  names the pull request.
+- *The review's intro and report format (§4).* The verifier has a fixed role and a fixed
+  return block.
+- *Its codebase map*, which a session hook builds from the names in the repo. It needs a
+  shipped script, and mentor's research already names the callers, tests and files a step
+  touches.
+- *Its task board, savings and help screens, task-to-PR command and other hosts' adapters.*
+  They display, package or repeat what mentor's own flow does.
+- *Always-on rules, and review or audit commands outside a plan.* The owner chose mentor
+  plans only (2026-12-25), so a quick edit outside a plan behaves as before.
+
+**Why lines sit beside the build block.** The first option on ponytail's list is to
+skip what does not need to exist. Inside a run the human already approved the steps, so that
+option applies to how a step is built and never removes one. The hand-back line carries what
+the builder left out, shortcuts included, to the only place the human reads afterwards, the
+Done review.
+
+**Why a checklist finding can block a merge, and when.** A `[GOAL]` stamp had to name an
+unmet check, so a renamed field that crashes an untouched caller used to be a note beside a
+merge offer. The three conditions keep the block narrow: a concrete case keeps out opinions,
+the four kinds are the ones the original marks "must fix", and the third keeps an old bug from
+pulling unplanned work into the run. The third first read only "introduced or exposed". In
+the comparison with the original (2026-12-25) that let two half-finished bug fixes through:
+each patched one caller and left the shared function broken, and the verifier found the rest
+of the bug but only logged it, because it was already on the base branch. The original blocks
+both, so a fix that stops at one caller now counts. The run cannot drop such a finding
+itself, because the builder would then be grading its own work (core concept rule 5). One
+dispute per pull request, settled by a fresh verifier, keeps a wrong finding from stalling
+the run.
+
+**Licence notice for both blocks.**
+
+```text
+MIT License
+
+Copyright (c) 2026 DietrichGebert
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Verifier contract — why there is an After-merge grade
 
 Every mentor grade used to end at the pre-merge PR grade, so everything after the merge

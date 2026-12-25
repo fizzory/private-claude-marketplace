@@ -91,6 +91,67 @@ hand-over), merging Step 6's After-merge walk and grade follow, and their result
 reported on one line under the verdict line: `after-merge: PASS | FAIL | not graded ·
 <n> leftovers added`.
 
+**Review checklist.** Merging Step 3.5 gives this block to the pull request's verifier, so a
+serious problem the Goal check never named is found before the merge. When it applies and
+which findings block: [the verifier contract](../verifier-contract.md) → **Who is
+dispatched** and **How the verdict is decided**. (Source, licence and the one bullet left
+out: `../rationale.md` → **Software-change build rules and review checklist — why they are
+ponytail's words**.)
+
+```text
+## 1. Understand first
+
+- Read the diff, then the code it touches: callers of every changed function,
+  the functions it calls, the tests, the README.
+- Trace the real flow: where data comes in, what is stored, what goes out.
+- A change can break code it does not touch. When a signature, return value
+  or behavior changes, grep every caller.
+- Find the expected load in the repo (README, deploy config): one person
+  running a script, or many users and processes at once. Judge scale against
+  that, and say which load you assumed.
+
+## 2. Look for
+
+1. **Bug:** wrong result, crash, missed edge case (empty, zero, last item,
+   rounding, time zones), a caller broken by the change, a fix applied in one
+   caller while the shared function stays broken. At every limit, try the
+   values just below and just above it, and check each result against the
+   rule the code itself follows, not only against the ticket's examples.
+2. **Risk:** security holes (injection, weak randomness, secrets, missing
+   checks on input from users), data loss (errors swallowed, writes in the
+   wrong order, no transaction).
+3. **Scale:** fine for one user, wrong for many: check-then-write races, the
+   same work done by every process, memory or lists that only grow, a query
+   per item, O(n^2) on big input, per-process state that must be shared.
+4. **Missing test:** risky new logic (a branch, a parser, money, security,
+   data writes, a bug fix) with no test that fails when it breaks. One good
+   test, not coverage.
+5. **Speed:** big slowdowns are problems. Small wins (work repeated in a hot
+   loop) are suggestions; some software counts every millisecond.
+6. **Lean:** code that should not exist or should be smaller.
+   - delete: dead code, unused options, speculative features
+   - reuse: the repo already has this helper (name the path)
+   - stdlib / native: the standard library or platform already does it; a
+     new dependency for a few lines
+   - yagni: abstraction with one implementation, config nobody sets
+   - merge: near-copies that must change together
+   - split: one function doing several unrelated jobs, so it is hard to read
+     or test. Split by job, never by line count, and never into helpers that
+     exist only to make a function shorter.
+
+## 3. Check before you report
+
+- Every finding needs a concrete case: "this input or situation leads to this
+  wrong result". No case, no finding.
+- Re-read the lines and confirm: the caller exists, the value can really be
+  empty, the code really is unused.
+- A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that names its limit is a
+  decision, not a finding, unless the expected load already crosses it.
+- Propose the smallest fix that works. Prefer fixes that delete code. Never
+  add layers, frameworks or config the problem does not need.
+- No style taste, no "consider", no vague worries.
+```
+
 ## 5. Evidence kinds (the Done review)
 
 Record a per-check evidence bundle in every verdict: §2's before/after HEAD and
@@ -119,6 +180,49 @@ a feature-flag flip, a config or secret change, or a deploy: numbered **Before m
 
 ## 6. Run rules (After Proceed)
 
+- **Build rules**: solve the whole step with the least new code. Whoever builds a step that
+  changes code, the main thread or a delegated builder, follows this block from the first
+  edit. A delegated builder's brief carries the block and the two lines under it word for
+  word, because that builder never reads this file, and extra code is harder to trim at the
+  end than to leave out. (Why, the source and its licence: `../rationale.md` →
+  **Software-change build rules and review checklist — why they are ponytail's words**.)
+
+  ```text
+  ## Before you write
+
+  Read the task and the code it touches. List every place your change must reach: callers, tests, fixtures, config, exports. Check what your change could break for users: data it would destroy or expose, callers that stop working. That is scope. Extra features are not.
+
+  ## The smallest complete change
+
+  Take the first option that fully works:
+
+  1. Does it need to exist? Skip features, options and flexibility nobody asked for, and name them in one line. A vague request ("build me X") gets the smallest version that does the core job.
+  2. Already in this codebase (a helper, component, service, pattern)? Use it the way the surrounding code does.
+  3. Standard library or a platform feature? Use it, unless the project has its own. A house component beats a native widget.
+  4. An installed dependency? Use it. Never add a dependency for a few lines.
+  5. Can it be one line a reader gets at a glance? One line.
+  6. Otherwise: the minimum code that works.
+
+  - Be lazy about the solution, never about the change itself: finish every part the task needs, including the callers, tests and fixtures your change breaks.
+  - No abstraction, wrapper, type conversion, option, config, boilerplate or "for later" code nobody asked for. Keep values in the form the platform already gives you. Deletion beats addition. Keep the structure the codebase already has: its layers, interfaces and conventions.
+  - The shortest working diff wins, once you know everything it must touch. A one-liner that needs decoding is not short.
+  - Comment only the why the code cannot show, in one line.
+  - Bug fix: before you edit, grep every caller of the function you touch, then fix the root cause once in the shared code.
+  - Code you move or merge keeps its error handling and validation.
+  - Between options of equal size, take the one that is correct on edge cases.
+  - Lazy code without its check is unfinished: new non-trivial logic (a branch, a loop, a parser, money or security, or a whole new script or app) leaves one small test or an assert-based self-check. Trivial changes need none.
+  - A shortcut with a known limit gets a code comment in this form: `shortcut: <the limit>, <when to upgrade>`.
+
+  Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
+  ```
+
+  - The block decides how a step is built, never whether an approved step is built: build a
+    step you think is unnecessary anyway, and name it as a leftover.
+  - End the hand-back with what you skipped or did not check, any risk, and every
+    `shortcut:` comment the change adds.
+
+  Whoever built the step, the run logs what that ending names as one decision-log row and
+  lists it in the Done review's leftovers.
 - **Cleanup before the last grade**: once per run, when the last implementation step
   looks done and before its first grade is dispatched, run `/simplify` in the main
   thread, never inside a delegated brief, so that step's verifier grades the cleaned-up

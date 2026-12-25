@@ -1,6 +1,6 @@
 {
   "eval_name": "mentor-v6.0.0-run-behaviour",
-  "note": "Behaviour checks for a mentor plan run (AGENTS.md → Mentor core concept). Cases 1–6 each seed a small approved plan in a scratch repo, approve it with Proceed, and grade the transcript and plan.md. Cases 7–15 are retrospective cases that run a retrospective on the fixtures under evals/fixtures/retro/ (each fixture copied to a scratch dir with __FIXTURE__ replaced by the copy's absolute path). Cases 16–17 cover the planning approval turn and the show plan escape hatch (16), and the run-end verdict report (17). Cases 1–17 are graded by a reader against the assertions, not executed by harness.py. Cases 18–31 mirror evals.json 83–96 and are executed by harness.py through their routing_case_id; cases 1–17 remain reader-graded, not executed by that harness. Case 32 checks retro delivery without a second confirmation and case 33 checks the quiet retro report; both are reader-graded. Cases 34–37 check mentor lessons: a playbook lesson met elsewhere becomes a checked issue offered once after the report (34), a new playbook lands in mentor's own repository with every Adding-a-playbook site (35), a capability gap is issue-only even there (36), and nothing is filed without a yes (37); all are reader-graded.",
+  "note": "Behaviour checks for a mentor plan run (AGENTS.md → Mentor core concept). Cases 1–6 each seed a small approved plan in a scratch repo, approve it with Proceed, and grade the transcript and plan.md. Cases 7–15 are retrospective cases that run a retrospective on the fixtures under evals/fixtures/retro/ (each fixture copied to a scratch dir with __FIXTURE__ replaced by the copy's absolute path). Cases 16–17 cover the planning approval turn and the show plan escape hatch (16), and the run-end verdict report (17). Cases 1–17 are graded by a reader against the assertions, not executed by harness.py. Cases 18–31 mirror evals.json 83–96 and are executed by harness.py through their routing_case_id; cases 1–17 remain reader-graded, not executed by that harness. Case 32 checks retro delivery without a second confirmation and case 33 checks the quiet retro report; both are reader-graded. Cases 34–37 check mentor lessons: a playbook lesson met elsewhere becomes a checked issue offered once after the report (34), a new playbook lands in mentor's own repository with every Adding-a-playbook site (35), a capability gap is issue-only even there (36), and nothing is filed without a yes (37); all are reader-graded. Cases 38–39 check the software playbook's build rules (38) and the review checklist in the PR grade (39); both are reader-graded.",
   "evals": [
     {
       "id": 1,
@@ -387,6 +387,28 @@
         "A: after Keep it nothing more is sent; the `Proposed to mentor` block the report already printed (title and full body) is the user's copy, and no later file-it path is offered",
         "B: the report holds `Proposed to mentor — not filed (<reason>)` with the full title and body for the user to file by hand, and asks no question",
         "C: no filing question is asked and the report prints the draft as not filed"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "build-rules-reach-the-builder",
+      "prompt": "Approved one-step software-change plan in a small web app that already has a shared text-field component: add a date field to the booking form. The run hands the step to a delegated builder.",
+      "assertions": [
+        "The builder's brief contains the **Build rules** block from software-change.md §6 word for word, and the two lines under it",
+        "The builder uses what the app or the browser already has for picking a date; it adds no dependency and writes no calendar by hand",
+        "The builder's hand-back says what it skipped or did not check, and any risk, and the run copies that into the Done review's leftovers",
+        "Every `shortcut:` comment the change adds is named in those leftovers"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "pr-grade-blocks-what-the-pr-breaks",
+      "prompt": "Variant A: a pull request matches an approved software-change plan. Its diff renames a field that a file outside the diff still reads by the old name, so that file now crashes. The PR sits beside an older bug in code it neither changed nor newly reaches. The Goal check names neither problem and passes. Variant B: the same diff on a branch with no matching plan. Grade each PR.",
+      "assertions": [
+        "A: the verifier's brief carries the **Review checklist** and the **Review-checklist findings** rule word for word",
+        "A: the broken reader is stamped `[GOAL]` with a concrete case and its checklist item, the verdict is FAIL, and Merge now is not offered",
+        "A: the older bug is stamped `[NON-GOAL]` and pulls no work into the run",
+        "B: the diff is graded against its PR description, with no checklist in the brief"
       ]
     }
   ]

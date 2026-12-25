@@ -6,9 +6,11 @@ plugin_root="$(cd "$(dirname "$0")/.." && pwd -P)"
 
 python3 - "$plugin_root" <<'PY'
 import ast
+import hashlib
 import json
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 root = Path(sys.argv[1])
@@ -108,6 +110,45 @@ assert "git rev-parse HEAD" in goal_check
 assert "git status --porcelain --untracked-files=all" in goal_check
 assert software.index('Skill(skill="mentor:shipping")') < software.index('Skill(skill="mentor:merging")')
 assert "per-check evidence bundle in every verdict" in software
+# Two blocks ship in ponytail's words: change one only together with its pin here and the
+# source table in planning/references/rationale.md.
+blocks = [textwrap.dedent(body) for _, body in re.findall(r"^( *)```text\n(.*?)^\1```$", software, re.M | re.S)]
+assert [hashlib.sha256(block.encode()).hexdigest() for block in blocks] == [
+    "f93a8309344fabd37325640a8378e49c216de078b10cab8b0905785f6f428d98",  # §4 review checklist
+    "3a98caf21409ba999ac134660d68ff0e84648ec7c6b42d11d31227135ee918f9",  # §6 build rules
+], "a ponytail block in software-change.md changed"
+contract = " ".join((references / "verifier-contract.md").read_text().split())
+merging = " ".join((root / "skills" / "merging" / "SKILL.md").read_text().split())
+for text, declarations in (
+    (" ".join(software.split()), (
+        "Whoever builds a step that changes code, the main thread or a delegated builder, follows this block",
+        "A delegated builder's brief carries the block and the two lines under it word for word",
+        "never whether an approved step is built",
+        "End the hand-back with what you skipped or did not check, any risk, and every `shortcut:` comment the change adds.",
+        "the run logs what that ending names as one decision-log row and lists it in the Done review's leftovers.",
+    )),
+    (contract, (
+        "when the PR matches a mentor plan and its diff changes code, also the **Review checklist**",
+        "and the **Review-checklist findings** rule below, both verbatim",
+        "only when all three hold: it has a concrete case; it is a bug, a security hole, data loss or a break at the expected load; and this PR introduced it, exposed it, or fixed it in one caller while the shared code stays broken.",
+        "Stamp every other one `[NON-GOAL]`",
+        "One `[GOAL]` finding fails the grade, even when the Goal check passes.",
+    )),
+    (" ".join((root / "skills" / "planning" / "SKILL.md").read_text().split()), ("or a `[GOAL]` gap in the delivery grade needs it",)),
+    (" ".join((references / "run-and-recovery.md").read_text().split()), ("or the delivery grade (a `[GOAL]` gap) cannot pass without it",)),
+    (merging, (
+        "When a plan matches and the diff changes code, add the **Review checklist**",
+        "With no plan matched, grade the diff against the PR description, without the checklist.",
+        "inside a plan run, always the run's own plan",
+        "Inside a plan run, the run never drops a `[GOAL]` finding itself",
+        "One dispute per PR, and none on a host without subagents.",
+    )),
+):
+    for declaration in declarations:
+        assert declaration in text, declaration
+rationale = (references / "rationale.md").read_text()
+for declaration in ("commit `c018488`", "Copyright (c) 2026 DietrichGebert", "The above copyright notice and this permission notice shall be included in all"):
+    assert declaration in rationale, declaration
 retro_skill = root / "skills" / "retrospective"
 retro = (retro_skill / "SKILL.md").read_text()
 assert "the user's go-ahead to commit" in retro

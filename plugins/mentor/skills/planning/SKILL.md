@@ -353,8 +353,8 @@ ticks):
    check**). Limit hit → `failed`.
 4. **Uncovered choices:** triage per Step 3 and log a row. **It never becomes a question
    to the human**; a reversible product call goes to a decision-maker, logged
-   `review?: needed`. Fix a mid-run discovery only if Goal check or current `Done when:`
-   needs it; otherwise list as a leftover.
+   `review?: needed`. Fix a mid-run discovery only if the Goal check, the current
+   `Done when:` or a `[GOAL]` gap in the delivery grade needs it; otherwise list as a leftover.
 5. **Pause only for always-pause items** (constitution, built-in default at
    `constitution-authoring` → "The autonomy contract", or playbook extras) or a stop word
    (`"stop"`, `"pause"`, `"wait"`): log `paused`, set paused state, write Done review,

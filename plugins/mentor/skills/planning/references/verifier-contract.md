@@ -14,7 +14,7 @@ re-derives the criteria from memory and confirms instead of checking.
 | Step | implementation step | the step's `Goal:` and `Done when:` lines, verbatim |
 | Topic | `## Verification` topic | its `Focus:`, `Checks:`, `Pass when:` lines, verbatim |
 | Goal check | plan | the `## Goal check` predicate and the `## Done review` |
-| Merge (playbook) | pull request | the PR diff, the plan path, the Goal check |
+| Merge (playbook) | pull request | the PR diff, the plan path, the Goal check; when the PR matches a mentor plan and its diff changes code, also the **Review checklist** in [software-change.md](playbooks/software-change.md) §4 and the **Review-checklist findings** rule below, both verbatim |
 | After-merge (playbook) | After-merge walk, only when the runbook has **After merge** lines | those lines and each one's logged result; every plan clause scoped to a stage after the merge (release, deploy, smoke check), verbatim; the full delta that shipped, including commits from outside the plan (commit, author, change) |
 
 - **After-merge grade.** Mentor's other grades all end before the merge, so without this
@@ -126,6 +126,12 @@ Cross-topic:
 - **Stamps.** `[GOAL]` names the bullet it leaves unmet, which makes the stamp
   checkable. `[LARGE]` judges the fix: more than one layer, ~10+ files, a live
   multi-service stack to prove, or a design decision the plan never made.
+- **Review-checklist findings** (a PR grade that carries the checklist). Stamp one `[GOAL]`,
+  naming its checklist item instead of an unmet check, only when all three hold: it has a
+  concrete case; it is a bug, a security hole, data loss or a break at the expected load; and
+  this PR introduced it, exposed it, or fixed it in one caller while the shared code stays
+  broken. Stamp every other one `[NON-GOAL]`, so an old problem never pulls unplanned work
+  into the run. One `[GOAL]` finding fails the grade, even when the Goal check passes.
 - **Tiebreaks point at review**, never at a silent fix: unsure `[GOAL]` → stamp
   `[NON-GOAL]`; unsure `[LARGE]` → stamp `[LARGE]`. A misfiled `[NON-GOAL]` surfaces
   as a review row the human clears in seconds; a misfiled `[GOAL]` disappears.

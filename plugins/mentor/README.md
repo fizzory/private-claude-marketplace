@@ -147,7 +147,7 @@ another host, invoke the matching skill or describe the same intent naturally.
 | `/mentor:retro [session]` | **Retrospective of a finished session** — rebuilds the session from disk (even across compactions, Claude/Codex subagents and agt workers), runs the `retrospective` skill: three reviewers and a synthesizer, accepted skill changes, one PR/MR per repository without plan approval, one independent grade, and a short report of lessons, changes and what needs you. A lesson about mentor itself is never forked: it lands in mentor's own repo, or as one issue draft filed in mentor's marketplace repo only on your yes after the report. Resumes its own saved retro; refuses another active/paused run or a live own/legacy gate, leaving that gate untouched. Missing `jq` stops entry. Changes without available delivery stay local and are reported; only a human merges. Offered after a completed run, never auto-started. `--claude-config` / `--codex-home` / `--agt-home` select transcript roots. |
 | `/mentor:preview [subject]` | **One scenario-based review page for a plan or any subject** — a repo subsystem, a doc, a mentor plan, or the thing under discussion; no plan file or planning session required. Shows what changes on three layers: a change strip on the first screen; the UI, with a mark on every changed element of every surface each scenario reaches (cards grouped by use case, each edge case its own card); one merged delta diagram per changed flow (plus an architecture delta when topology moves); a merged delta of the data; and To review, the open questions and the decisions marked for review; every card has a comment box with Copy, and open questions come back to chat one at a time. Writes `.mentor/reviews/<subject-slug>/review.html` (gitignored), opens it, and offers to publish it on Claude. `planning` Step 5 delegates here for an in-planning page. |
 | `/mentor:ship` | Finish the current branch: clean-check → `/simplify` → tests → push + auto-open PR/MR (or push to upstream). Standalone it asks; inside a plan run (the software playbook's deliver mode) it follows the plan's Definition of done and puts the Done review in the PR body. Never force-pushes. |
-| `/mentor:merge [PR#]` | The tail `/mentor:ship` leaves off: one bounded `gh pr checks --watch`, then one triage — no runner started the job (spends no rerun; you choose spaced **Keep rerunning** within a window you set, **Merge anyway**, or **Leave open**) / flake (one rerun max) / regression (stop and report) / already broken on the base branch (don't spend the rerun; you choose **Merge anyway** or **Leave open**, and any leftover work is named in the report) — then an independent verifier grades the PR, and it merges only on your explicit choice (or under a constitution that grants merge; **Auto-merge on green** is offered only when the repository allows auto-merge), then walks the runbook's after-merge steps, pausing on always-pause lines, and inside a plan run has a fresh verifier grade that walk. GitHub-only. |
+| `/mentor:merge [PR#]` | The tail `/mentor:ship` leaves off: one bounded `gh pr checks --watch`, then one triage — no runner started the job (spends no rerun; you choose spaced **Keep rerunning** within a window you set, **Merge anyway**, or **Leave open**) / flake (one rerun max) / regression (stop and report) / already broken on the base branch (don't spend the rerun; you choose **Merge anyway** or **Leave open**, and any leftover work is named in the report) — then an independent verifier grades the PR (with a review checklist when the PR matches a mentor plan and changes code), and it merges only on your explicit choice (or under a constitution that grants merge; **Auto-merge on green** is offered only when the repository allows auto-merge), then walks the runbook's after-merge steps, pausing on always-pause lines, and inside a plan run has a fresh verifier grade that walk. GitHub-only. |
 | `/mentor:grill [topic]` | One-question-at-a-time interview that sharpens a design's open decisions before you approve — also the route for a plan-quality review before approval. Asks only product calls; evidence- and constitution-settleable questions are settled without asking. Conversation only, pre-approval only. |
 | `/mentor:constitution [principles]` | Create/amend this repo's governing principles and autonomy contract (Always-pause list, Decision authority, Definition of done) at `.mentor/constitution.md` — versioned, committed, and honored by every plan and run. |
 
@@ -179,7 +179,7 @@ without rewriting old plans.
 
 | Reference | What it supplies |
 |---|---|
-| [software-change](skills/planning/references/playbooks/software-change.md) | **The software playbook**, loaded by `planning` at runtime when the goal is a code change. Supplies five overlays the general flow reads: research directives (callers, tests, check commands), the Definition of done (the repo's checks pass), extra always-pause items (force-push, protected branches, merging, destructive migrations), the deliver mode (`shipping` then `merging`), and evidence kinds (test output, CI link, diff stat), plus one Run rule (`/simplify` before the last step's grade). Never a workflow of its own. |
+| [software-change](skills/planning/references/playbooks/software-change.md) | **The software playbook**, loaded by `planning` at runtime when the goal is a code change. Supplies five overlays the general flow reads: research directives (callers, tests, check commands), the Definition of done (the repo's checks pass), extra always-pause items (force-push, protected branches, merging, destructive migrations), the deliver mode (`shipping` then `merging`, with the review checklist the PR verifier gets), and evidence kinds (test output, CI link, diff stat), plus Run rules (least new code, new UI through `interface-design`, `/simplify` before the last step's grade, the UI audit). Never a workflow of its own. |
 | [investigation](skills/planning/references/playbooks/investigation.md) | Produce a read-only cited answer. Label claims measured, inferred or guess; write only the plan's evidence and deliverable, and ship nothing. |
 | [hillclimb](skills/planning/references/playbooks/hillclimb.md) | Improve a named metric through one change → one measurement → keep or revert. Done requires the target AND at least N logged attempts within approved caps; software-change owns delivery when combined. |
 | [prototype](skills/planning/references/playbooks/prototype.md) | Deliver prototype variants and observed comparison evidence so the human can pick. Select only when the prototype itself is the plan goal, never for a mid-plan fork; never ship prototype code. |
@@ -622,6 +622,30 @@ Knobs — set under `env` in `~/.claude/settings.json` (a shell `export` won't r
 | `MENTOR_PLAN_OPENER` | `auto` (default) · `vscode` · `chrome` · `system` |
 | `MENTOR_PLAN_VSCODE_BIN` | Force the VSCode CLI binary (default: auto-detect `code` / `cursor` / `windsurf` / …) |
 | `MENTOR_PLAN_OPEN=off` | Disable auto-open entirely |
+
+## Changes in v9.4.0
+
+Compatibility decision: **non-breaking minor: software-change plans build with the least new code, and their
+pull requests get a stricter grade; no workflow-state or plan-format change.** Both apply to plans approved
+before this release, from their next step or pull request on, so a PR that 9.3.0 would have offered to merge can
+now be held back until a serious problem is fixed.
+
+- **Build rules.** Whoever builds a step follows one block: understand the change, take the first option that
+  fully works (skip it, reuse it, standard library, installed dependency, one line, minimum code), leave a small
+  test for new logic, and never cut safety. A delegated builder gets the block word for word in its brief. It
+  decides how an approved step is built, never whether.
+- **What was skipped is reported.** The builder's hand-back names what it skipped or did not check, any risk, and
+  every `shortcut:` comment; the run lists them in the Done review's leftovers.
+- **A review checklist in the PR grade.** The verifier of a pull request that matches a mentor plan and changes
+  code reads the callers, not only the diff. A bug, security hole, data loss or break at the expected load blocks
+  the merge, even when the Goal check does not name it, if the PR introduced it, exposed it, or fixed it in one
+  caller while the shared code stays broken. The run fixes it instead of listing it as a leftover; everything else
+  is logged. Where the host has subagents, the run may dispute one finding per PR, and a fresh verifier decides.
+- **Nothing changes outside a plan.** A quick edit gets no new rule, and `/mentor:merge` on a PR with no mentor
+  plan grades it as before.
+- **Credit.** The rules and the checklist are [ponytail](https://github.com/DietrichGebert/ponytail)'s, by
+  Dietrich Gebert, used under its MIT licence. The source commit, the licence and what was left out are in
+  [planning's rationale](skills/planning/references/rationale.md).
 
 ## Changes in v9.3.0
 
@@ -2538,3 +2562,7 @@ command — the three-reviewer-over-one-session pattern and the Accepted / Rejec
 synthesis. mentor's port runs inside its own core concept (approve once, run to a done-check),
 adds the cross-host, compaction-surviving evidence graph, and removes Cursor's model names and
 paths.
+
+The software playbook's build rules and review checklist are copied from
+[ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert, under its MIT licence. The full
+notice is in [planning's rationale](skills/planning/references/rationale.md).
